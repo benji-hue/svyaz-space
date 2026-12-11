@@ -3,30 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Связь поколений: мы помним</title>
-  <meta name="description" content="Красная нить памяти: от подвига белорусских женщин в годы Великой Отечественной войны до Года белорусской женщины — 2026.">
-  <meta name="theme-color" content="#171b21">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' stroke='%23a8142a' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <title>Связь поколений: мы помним — Путь Красной нити сквозь Беларусь</title>
+  <meta name="description" content="Интерактивный 3D-полёт сквозь историю, память и любовь к Беларуси: от полоцких святынь и партизанских пущ до орбиты Земли и современного Минска.">
+  <meta name="theme-color" content="#121720">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' stroke='%23b51a2e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/literata-cyrillic-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/space.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
   <script>document.documentElement.classList.add('js')</script>
 </head>
 <body class="is-space">
-  <a class="skip" href="#geroini">Перейти к разделам сайта</a>
+  <a class="skip" href="#belarus">Перейти к разделам сайта</a>
+
+  <div class="flight-loader" id="flightLoader" aria-hidden="true">
+    <div class="loader-bar" id="loaderBar"></div>
+  </div>
 
   <header class="topbar on-dark" id="topbar">
-    <a class="brand" href="#top" aria-label="В начало">
-      <canvas class="mini-motif" data-motif="ruzha" data-color="#a8142a" width="52" height="52" aria-hidden="true"></canvas>
+    <a class="brand" href="#top" data-go="0" aria-label="В начало полёта">
+      <canvas class="mini-motif" data-motif="ruzha" data-color="#b51a2e" width="52" height="52" aria-hidden="true"></canvas>
       <span>Памятаем</span>
     </a>
-    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="nav">
-      <span class="sr-only">Меню</span>
-      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="2"/></svg>
-    </button>
+    <div class="topbar-right">
+      <button class="audio-btn" id="audioBtn" type="button" aria-pressed="false" aria-label="Включить или выключить звуковое сопровождение">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+        <span class="audio-label">Звук</span>
+      </button>
+      <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="nav">
+        <span class="sr-only">Меню</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </div>
     <ul class="nav" id="nav">
-      <li><a href="#s-start" data-go="0">Полёт</a></li>
-      <li><a href="#s-khatyn" data-go="5">Хатынь</a></li>
+      <li><a href="#top" data-go="0">Полёт</a></li>
+      <li><a href="#belarus">Беларусь</a></li>
       <li><a href="#geroini">Героини</a></li>
       <li><a href="#sprosi">Вопросы</a></li>
       <li><a href="#vyshyvka">Вышивка</a></li>
@@ -34,216 +45,200 @@
     </ul>
   </header>
 
-  <!-- ===== Пространство: фиксированная «камера» ===== -->
+  <!-- ===== 3D-сцена полёта ===== -->
   <div class="space" id="space">
-    <div class="camera">
-      <div class="world" id="world">
-
-        <!-- 0. Начало -->
-        <section class="scene" data-scene="0" id="s-start" aria-labelledby="t0">
-          <div class="item panel panel--intro" data-z="200" data-x="0" data-y="0" style="--w:min(56rem,90vw)">
-            <canvas id="spaceStitch" class="intro-stitch" aria-hidden="true"></canvas>
-            <h1 id="t0">Связь поколений:<span class="light">мы помним</span></h1>
-            <p class="lead">Листайте — и мы пролетим сквозь восемь десятилетий белорусской памяти: от мирного дома до космоса.</p>
-          </div>
-          <figure class="item photo" data-z="1500" data-x="0" data-y="0" style="--w:200vw">
-            <img src="img/forest.webp" alt="Налибокская пуща: лесное озеро летом" decoding="async" fetchpriority="high">
-          </figure>
-        </section>
-
-        <!-- 1. Дом -->
-        <section class="scene" data-scene="1" id="s-dom" aria-labelledby="t1">
-          <div class="item panel" data-z="200" data-x="-20" data-y="0">
-            <p class="kicker">До 22 июня 1941 года</p>
-            <h2 id="t1">Дом, где вышивали рушники</h2>
-            <p>Белорусский рушник начинала мать, продолжала дочь, заканчивала внучка. Красная нить переходила из рук в руки вместе со знаками: оберег для дома, древо рода, солнце над полем. Так жили миллионы семей — пока не пришла война.</p>
-          </div>
-          <div class="item stitch-item" data-z="650" data-x="34" data-y="-22" style="--w:14vw" data-flat="hide"><canvas data-motif="bereginya" data-color="#c92a3f" width="300" height="300" aria-hidden="true"></canvas></div>
-          <div class="item stitch-item" data-z="1000" data-x="-38" data-y="26" style="--w:10vw" data-flat="hide"><canvas data-motif="ruzha" data-color="#e8e6dd" width="300" height="300" aria-hidden="true"></canvas></div>
-          <figure class="item photo" data-z="1400" data-x="14" data-y="0" style="--w:190vw">
-            <img src="img/rushniki.webp" alt="Вышитые белорусские рушники" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 2. Брест -->
-        <section class="scene" data-scene="2" id="s-brest" aria-labelledby="t2">
-          <div class="item year-ghost" data-z="2100" data-x="-6" data-y="-30" data-flat="hide" aria-hidden="true">1941</div>
-          <div class="item panel" data-z="200" data-x="20" data-y="0">
-            <p class="kicker">22 июня 1941</p>
-            <h2 id="t2">Брестская крепость приняла первый удар</h2>
-            <p>На рассвете началась война. Гарнизон крепости сражался в окружении неделями, когда фронт ушёл далеко на восток. Сегодня здесь стоит монумент «Мужество» и горит Вечный огонь.</p>
-          </div>
-          <figure class="item photo photo--frame" data-z="800" data-x="-34" data-y="22" style="--w:26vw">
-            <img src="img/brest1.jpg" alt="Вечный огонь мемориала «Брестская крепость-герой»" decoding="async">
-          </figure>
-          <figure class="item photo" data-z="1400" data-x="-10" data-y="0" style="--w:190vw">
-            <img src="img/brest2.webp" alt="Монумент «Мужество» в Брестской крепости" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 3. Партизаны -->
-        <section class="scene" data-scene="3" id="s-partizany" aria-labelledby="t3">
-          <div class="item panel" data-z="200" data-x="-20" data-y="0">
-            <p class="kicker">1941–1944</p>
-            <h2 id="t3">Партизанская республика</h2>
-            <p>Почти три года Беларусь жила в оккупации — и не покорилась. В лесах и болотах действовали сотни отрядов, а в городах работало подполье. Связными и разведчицами чаще всего были женщины.</p>
-            <div class="stat"><span><b>374 тысячи</b>партизан</span><span><b>70 тысяч</b>подпольщиков</span></div>
-          </div>
-          <figure class="item photo photo--frame" data-z="750" data-x="34" data-y="-6" style="--w:20vw">
-            <img src="img/poster.jpg" alt="Партизанская газета «Раздавим фашистскую гадину», 1942" decoding="async">
-          </figure>
-          <figure class="item photo" data-z="1400" data-x="10" data-y="0" style="--w:180vw">
-            <img src="img/forest2.webp" alt="Налибокская пуща — один из главных партизанских краёв" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 4. Каждый третий -->
-        <section class="scene" data-scene="4" id="s-tretiy" aria-labelledby="t4">
-          <div class="item panel" data-z="200" data-x="20" data-y="0">
-            <p class="kicker">Цена Победы</p>
-            <h2 id="t4">Из каждых трёх жителей Беларуси войну не пережил один</h2>
-            <p>За каждым числом — человек, у которого были имя, семья и вышитый матерью рушник.</p>
-          </div>
-          <div class="figures" id="spaceFigures" data-flat="hide"></div>
-          <figure class="item photo" data-z="1500" data-x="-8" data-y="0" style="--w:180vw">
-            <img src="img/deport.webp" alt="Депортация семей белорусских партизан, Витебск, 1941" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 5. Хатынь -->
-        <section class="scene" data-scene="5" id="s-khatyn" aria-labelledby="t5">
-          <div class="item panel" data-z="200" data-x="-20" data-y="0">
-            <p class="kicker">Хатынь, 22 марта 1943</p>
-            <h2 id="t5">149 жизней</h2>
-            <p>Каратели согнали жителей деревни в сарай и подожгли. Погибли 149 человек, 75 из них — дети. Красные крестики вокруг вас — дети, светлые — взрослые.</p>
-            <p>Колокола Хатыни звонят каждые 30 секунд. Следующий удар через <b class="bell-count" id="bellCount">30</b> с.</p>
-          </div>
-          <div class="crosses" id="spaceCrosses" data-flat="hide"></div>
-          <figure class="item photo photo--frame" data-z="900" data-x="34" data-y="-26" style="--w:24vw">
-            <img src="img/khatyn2.jpg" alt="Кладбище деревень в Хатыни" decoding="async">
-          </figure>
-          <figure class="item photo photo--frame" data-z="1150" data-x="32" data-y="28" style="--w:26vw">
-            <img src="img/khatyn4.jpg" alt="Мемориальная плита с числом сожжённых деревень" decoding="async">
-          </figure>
-          <figure class="item photo" data-z="1500" data-x="0" data-y="0" style="--w:190vw">
-            <img src="img/khatyn1.webp" alt="Мемориальный комплекс «Хатынь»: печные трубы-обелиски" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 6. Героини -->
-        <section class="scene" data-scene="6" id="s-geroini" aria-labelledby="t6">
-          <div class="item panel" data-z="200" data-x="20" data-y="0">
-            <p class="kicker">Героини</p>
-            <h2 id="t6">Им было от семнадцати до сорока</h2>
-            <p>Вера Хоружая, Татьяна Мариненко, Зинаида Портнова, Ефросинья Зенькова, Елена Мазаник, Мария Осипова, Надежда Троян. Мы знаем их имена.</p>
-            <a class="go" href="#geroini">Прочитать их истории</a>
-          </div>
-          <figure class="item photo photo--frame" data-z="800" data-x="-34" data-y="-22" style="--w:26vw">
-            <img src="img/ataman.jpg" alt="Белорусская партизанка А. О. Атаман с детьми" decoding="async">
-          </figure>
-          <figure class="item photo" data-z="1400" data-x="-10" data-y="0" style="--w:180vw">
-            <img src="img/partisanki.webp" alt="Партизанки отряда имени Суворова в освобождённом Минске, 1944" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 7. Освобождение -->
-        <section class="scene" data-scene="7" id="s-svoboda" aria-labelledby="t7">
-          <div class="item year-ghost" data-z="2000" data-x="8" data-y="-30" data-flat="hide" aria-hidden="true">1944</div>
-          <div class="item panel" data-z="200" data-x="-20" data-y="0">
-            <p class="kicker">3 июля 1944</p>
-            <h2 id="t7">Минск свободен</h2>
-            <p>Операция «Багратион» за два месяца освободила Беларусь. День освобождения столицы стал главным праздником страны — Днём Независимости. На месте боёв насыпан Курган Славы: землю для него привезли со всех полей сражений.</p>
-          </div>
-          <figure class="item photo photo--frame" data-z="700" data-x="34" data-y="-24" style="--w:24vw">
-            <img src="img/parade.jpg" alt="Партизанский парад в освобождённом Минске, июль 1944" decoding="async">
-          </figure>
-          <figure class="item photo photo--frame" data-z="1000" data-x="30" data-y="26" style="--w:16vw">
-            <img src="img/deti.jpg" alt="Дети на руинах освобождённого Минска" decoding="async">
-          </figure>
-          <figure class="item photo" data-z="1450" data-x="0" data-y="0" style="--w:190vw">
-            <img src="img/kurgan.webp" alt="Курган Славы под Минском" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 8. Год белорусской женщины -->
-        <section class="scene" data-scene="8" id="s-god" aria-labelledby="t8">
-          <div class="item panel" data-z="200" data-x="20" data-y="0">
-            <p class="kicker">2026 — Год белорусской женщины</p>
-            <h2 id="t8">Ад кужалю да космасу</h2>
-            <p>Указом № 1 от 1 января 2026 года этот год объявлен Годом белорусской женщины. Эта нить тянется через века: от Евфросинии Полоцкой, переписывавшей книги в XII веке, и Цётки, издавшей «Беларускі лемантар», до партизанок, строительниц и первой белорусской женщины-космонавта.</p>
-          </div>
-          <div class="item word-ghost" data-z="500" data-x="-36" data-y="-40" data-flat="hide" aria-hidden="true">Евфросиния Полоцкая</div>
-          <div class="item word-ghost" data-z="900" data-x="-40" data-y="44" data-flat="hide" aria-hidden="true">Алоиза Пашкевич</div>
-          <div class="item word-ghost" data-z="1300" data-x="60" data-y="-74" data-flat="hide" aria-hidden="true">Вера Хоружая</div>
-          <div class="item word-ghost" data-z="1800" data-x="66" data-y="86" data-flat="hide" aria-hidden="true">Марина Василевская</div>
-          <figure class="item photo" data-z="1450" data-x="-10" data-y="0" style="--w:180vw">
-            <img src="img/sophia.webp" alt="Софийский собор в Полоцке — городе Евфросинии Полоцкой" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 9. Космос -->
-        <section class="scene" data-scene="9" id="s-kosmos" aria-labelledby="t9">
-          <div class="item year-ghost" data-z="2000" data-x="-4" data-y="-30" data-flat="hide" aria-hidden="true">2024</div>
-          <div class="item panel" data-z="200" data-x="-20" data-y="0">
-            <p class="kicker">23 марта 2024</p>
-            <h2 id="t9">Белоруска на орбите</h2>
-            <p>Марина Василевская стартовала на корабле «Союз МС-25» к Международной космической станции и стала первой женщиной-космонавтом суверенной Беларуси. Её выбрали из более чем трёх тысяч претенденток. Герой Беларуси.</p>
-          </div>
-          <figure class="item photo" data-z="1450" data-x="10" data-y="0" style="--w:190vw">
-            <img src="img/soyuz.webp" alt="Корабль «Союз» уходит в космос — вид с МКС" decoding="async">
-          </figure>
-        </section>
-
-        <!-- 10. Сегодня -->
-        <section class="scene" data-scene="10" id="s-segodnya" aria-labelledby="t10">
-          <div class="item panel" data-z="200" data-x="20" data-y="0">
-            <p class="kicker">Сегодня</p>
-            <h2 id="t10">Теперь нить в наших руках</h2>
-            <p>Город, который в 1944 году лежал в руинах, сияет огнями. Его отстроили наши прабабушки и бабушки. Помнить о них — значит знать имена, расспрашивать родных и передавать дальше.</p>
-            <a class="go" href="#geroini">Продолжить на земле</a>
-          </div>
-          <figure class="item photo" data-z="1450" data-x="-10" data-y="0" style="--w:190vw">
-            <img src="img/minsk.webp" alt="Вечерний Минск, проспект Независимости" decoding="async">
-          </figure>
-        </section>
-
-      </div>
-    </div>
-    <canvas class="dust" id="dust" aria-hidden="true"></canvas>
-    <div class="grain" aria-hidden="true"></div>
+    <div class="canvas-host" id="canvasHost" aria-hidden="true"></div>
     <div class="fade-veil" id="veil" aria-hidden="true"></div>
+
+    <aside class="geo-badge" aria-live="polite">
+      <span id="geoCoords">53°54′ N · 26°24′ E</span>
+      <span class="geo-alt" id="geoAlt">Над пущей · 180 м</span>
+    </aside>
+
+    <div class="bell-hud" id="bellHud" aria-live="polite">
+      Колокола Хатыни звонят каждые 30 с · <b id="bellHudCount">30</b> с
+    </div>
+
+    <article class="story-plate" id="storyPlate" aria-live="polite">
+      <p class="plate-kicker" id="plateKicker">Налибокская пуща · Дом предков</p>
+      <h2 id="plateTitle">Там, где начинается красная нить</h2>
+      <p class="plate-lead" id="plateLead">Белорусский рушник начинала мать, продолжала дочь, заканчивала внучка. Восьмиконечная ружа хранит память рода, язык и любовь к родной земле.</p>
+      <p class="plate-stat" id="plateStat">8 лучей звезды ружи: солнце, дом, путь, преемственность</p>
+      <div class="plate-actions">
+        <button class="plate-btn plate-btn--accent" id="plateDetailBtn" type="button">Подробнее о месте</button>
+        <a class="plate-btn" id="plateGroundBtn" href="#belarus" hidden>Спуститься на землю</a>
+      </div>
+    </article>
+
+    <p class="fly-hint" id="flyHint" aria-hidden="true"><i></i>Листайте, чтобы лететь · тяните экран, чтобы осмотреться</p>
+
+    <nav class="horizon-nav" id="horizonNav" aria-label="Этапы 3D-полёта">
+      <button class="autopilot-btn" id="autoPilotBtn" type="button" aria-pressed="false">
+        <span class="autopilot-dot" aria-hidden="true"></span>
+        <span class="ap-label">Автополёт</span>
+      </button>
+      <div class="horizon-track">
+        <div class="horizon-rail" aria-hidden="true"><span class="horizon-fill" id="horizonFill"></span></div>
+        <button class="stop-btn is-active" type="button" data-stop="0" aria-current="step"><span class="stop-node"></span><span class="stop-label">Ружа</span></button>
+        <button class="stop-btn" type="button" data-stop="1"><span class="stop-node"></span><span class="stop-label">Полоцк</span></button>
+        <button class="stop-btn" type="button" data-stop="2"><span class="stop-node"></span><span class="stop-label">Брест</span></button>
+        <button class="stop-btn" type="button" data-stop="3"><span class="stop-node"></span><span class="stop-label">Партизаны</span></button>
+        <button class="stop-btn" type="button" data-stop="4"><span class="stop-node"></span><span class="stop-label">Хатынь</span></button>
+        <button class="stop-btn" type="button" data-stop="5"><span class="stop-node"></span><span class="stop-label">Курган</span></button>
+        <button class="stop-btn" type="button" data-stop="6"><span class="stop-node"></span><span class="stop-label">Космос</span></button>
+        <button class="stop-btn" type="button" data-stop="7"><span class="stop-node"></span><span class="stop-label">Минск</span></button>
+      </div>
+    </nav>
   </div>
 
-  <nav class="hud" id="hud" aria-label="Сцены полёта">
-    <span class="hud-progress" id="hudProgress"></span>
-    <ol>
-      <li><a href="#s-start" data-go="0">Начало</a></li>
-      <li><a href="#s-dom" data-go="1">Дом</a></li>
-      <li><a href="#s-brest" data-go="2">Брест</a></li>
-      <li><a href="#s-partizany" data-go="3">Партизаны</a></li>
-      <li><a href="#s-tretiy" data-go="4">Каждый третий</a></li>
-      <li><a href="#s-khatyn" data-go="5">Хатынь</a></li>
-      <li><a href="#s-geroini" data-go="6">Героини</a></li>
-      <li><a href="#s-svoboda" data-go="7">Освобождение</a></li>
-      <li><a href="#s-god" data-go="8">Год женщины</a></li>
-      <li><a href="#s-kosmos" data-go="9">Космос</a></li>
-      <li><a href="#s-segodnya" data-go="10">Сегодня</a></li>
-    </ol>
-  </nav>
-  <p class="fly-hint" id="flyHint" aria-hidden="true"><i></i>Листайте, чтобы лететь</p>
+  <!-- Фоллбэк без WebGL / при reduced-motion -->
+  <section class="flat-ribbon" aria-label="Хроника полёта">
+    <div class="flat-list">
+      <article class="flat-card" id="flat-ruzha"><img src="img/forest.webp" alt="Налибокская пуща"><p class="plate-kicker">Налибокская пуща</p><h2>Там, где начинается красная нить</h2><p>Белорусский рушник связывает поколения знаками солнца, дома и верности родной земле.</p></article>
+      <article class="flat-card" id="flat-polotsk"><img src="img/sophia.webp" alt="Софийский собор в Полоцке"><p class="plate-kicker">Полоцк · XII–XVI вв.</p><h2>Софийский собор и печатное слово</h2><p>От просветительницы Евфросинии Полоцкой до первой печатной книги Франциска Скорины.</p></article>
+      <article class="flat-card" id="flat-brest"><img src="img/brest2.webp" alt="Брестская крепость"><p class="plate-kicker">22 июня 1941</p><h2>Первый удар и негаснущий огонь</h2><p>Гарнизон Брестской крепости стоял насмерть в окружении, защищая каждый каземат.</p></article>
+      <article class="flat-card" id="flat-partizany"><img src="img/forest2.webp" alt="Партизанский край"><p class="plate-kicker">1941–1944</p><h2>Партизанская республика</h2><p>374 тысячи партизан и 70 тысяч подпольщиков не дали врагу покорить Беларусь.</p></article>
+      <article class="flat-card" id="flat-khatyn"><img src="img/khatyn1.webp" alt="Хатынь"><p class="plate-kicker">22 марта 1943</p><h2>Хатынь · 149 жизней</h2><p>75 детей и 74 взрослых, а всего в войне погиб каждый третий житель Беларуси.</p></article>
+      <article class="flat-card" id="flat-kurgan"><img src="img/kurgan.webp" alt="Курган Славы"><p class="plate-kicker">3 июля 1944</p><h2>Освобождение и Курган Славы</h2><p>Операция "Багратион" освободила страну. 3 июля — День Независимости Беларуси.</p></article>
+      <article class="flat-card" id="flat-kosmos"><img src="img/soyuz.webp" alt="Союз МС-25 на орбите"><p class="plate-kicker">2024–2026</p><h2>Ад кужалю да космасу</h2><p>Марина Василевская на орбите и 2026 — Год белорусской женщины.</p></article>
+      <article class="flat-card" id="flat-minsk"><img src="img/minsk.webp" alt="Вечерний Минск"><p class="plate-kicker">Сегодня</p><h2>Теперь нить в наших руках</h2><p>Под мирным небом парит белый аист, а память предков продолжается в наших делах.</p></article>
+    </div>
+  </section>
 
-  <!-- высота этого блока превращается в путь камеры -->
+  <!-- Высота для прокрутки камеры сквозь 8 сцен -->
   <div class="flight" id="flight" aria-hidden="true"></div>
 
+  <!-- Ящик «Подробнее о месте» -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="detail-drawer" id="detailDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <p class="drawer-kicker" id="drawerKicker"></p>
+        <p class="drawer-coords" id="drawerCoords"></p>
+      </div>
+      <button class="drawer-close" id="drawerClose" type="button" aria-label="Закрыть подробности">×</button>
+    </div>
+    <h2 id="drawerTitle"></h2>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-quote">
+      <blockquote id="drawerQuote"></blockquote>
+      <cite id="drawerQuoteBy"></cite>
+    </div>
+    <div class="drawer-gallery" id="drawerGallery"></div>
+    <div class="drawer-foot">
+      <button class="btn" id="drawerPrev" type="button">Предыдущее место</button>
+      <button class="btn btn--red" id="drawerNext" type="button">Следующее место</button>
+    </div>
+  </aside>
+
+  <!-- Лайтбокс для архивных фотографий -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="Закрыть фото">×</button>
+    <img id="lightboxImg" src="" alt="">
+    <p id="lightboxCap"></p>
+  </div>
+
+  <!-- ===== На земле ===== -->
   <main class="ground" id="main">
-    <!-- 6. Героини -->
+    <!-- Гордость и душа Беларуси -->
+    <section class="section" id="belarus" aria-labelledby="bel-title">
+      <div class="wrap">
+        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#b51a2e" stroke-width="2.4"/></svg>Гордость и душа Беларуси</p>
+        <h2 id="bel-title" class="reveal">Шесть граней земли, которую мы любим</h2>
+        <p class="lead reveal" style="margin-top:24px">Патриотизм начинается не с громких лозунгов, а со знания своей земли: её пущ, древних книг, выстоявших городов и людей, которые каждый день создают будущее страны.</p>
+
+        <div class="belarus-pillars">
+          <article class="pillar reveal">
+            <div class="pillar-media"><img src="img/forest.webp" alt="Налибокская пуща"></div>
+            <div>
+              <p class="pillar-place">Природа и пущи</p>
+              <h3>Край лесов и десяти тысяч озёр</h3>
+              <p>Беловежская и Налибокская пущи хранят древнейшие леса Европы. Синяя гладь Нарочи и Браславских озёр, благородный зубр и белый аист под крышей родной хаты — живое дыхание Беларуси.</p>
+            </div>
+          </article>
+
+          <article class="pillar reveal">
+            <div class="pillar-media"><img src="img/sophia.webp" alt="Софийский собор в Полоцке"></div>
+            <div>
+              <p class="pillar-place">Слово и просвещение</p>
+              <h3>От полоцких летописей к первой книге</h3>
+              <p>В XII веке Евфросиния Полоцкая несла людям грамоту и мир. В 1517 году Франциск Скорина напечатал первую восточнославянскую книгу. Позже Янка Купала и Якуб Колас дали белорусскому слову голос на весь мир.</p>
+            </div>
+          </article>
+
+          <article class="pillar reveal">
+            <div class="pillar-media"><img src="img/brest1.jpg" alt="Брестская крепость"></div>
+            <div>
+              <p class="pillar-place">Непокорённая земля</p>
+              <h3>Мужество, о котором помнит каждый</h3>
+              <p>Брестская крепость, 374 тысячи партизан, трагедия сожжённых деревень Хатыни и Победа в операции "Багратион". Мы потеряли каждого третьего, чтобы над нашими городами было мирное небо.</p>
+            </div>
+          </article>
+
+          <article class="pillar reveal">
+            <div class="pillar-media"><img src="img/kurgan.webp" alt="Курган Славы"></div>
+            <div>
+              <p class="pillar-place">Память в камне и земле</p>
+              <h3>Земля со всех полей сражений</h3>
+              <p>Каждый мемориал Беларуси — от Кургана Славы под Минском до обелисков в самых маленьких деревнях — создан руками народа как напоминание о цене свободы и мирного труда.</p>
+            </div>
+          </article>
+
+          <article class="pillar reveal">
+            <div class="pillar-media"><img src="img/soyuz.webp" alt="Космический корабль Союз"></div>
+            <div>
+              <p class="pillar-place">Крылья, наука и будущее</p>
+              <h3>От родных полей до орбиты Земли</h3>
+              <p>Беларусь сегодня — это высокоточная оптика, медицина, машиностроение, IT-школы и полёт на МКС первого космонавта суверенной страны Героя Беларуси Марины Василевской.</p>
+            </div>
+          </article>
+
+          <article class="pillar reveal">
+            <div class="pillar-media"><img src="img/rushniki.webp" alt="Белорусские вышитые рушники"></div>
+            <div>
+              <p class="pillar-place">Живая нить традиций</p>
+              <h3>Рушник, соломоплетение и радушие</h3>
+              <p>Искусство белорусского соломоплетения признано наследием ЮНЕСКО, а красная вышивка на льне до сих пор объединяет поколения за одним семейным столом.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Героини и хранительницы -->
     <section class="section" id="geroini" aria-labelledby="her-title">
       <div class="wrap">
-        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#a8142a" stroke-width="2.4"/></svg>Героини</p>
-        <h2 id="her-title" class="reveal">Им было от семнадцати до сорока. Мы знаем их имена</h2>
-        <p class="lead reveal" style="margin-top:24px">Тысячи белорусских женщин ушли в партизаны и подполье. Нажмите на имя, чтобы прочитать историю.</p>
+        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#b51a2e" stroke-width="2.4"/></svg>Героини и хранительницы</p>
+        <h2 id="her-title" class="reveal">От полоцкой кельи до орбиты: имена, на которых держится Беларусь</h2>
+        <p class="lead reveal" style="margin-top:24px">В 2026 году, объявленном Годом белорусской женщины, мы вспоминаем тех, кто просвещал, защищал Родину в тылу врага и поднимал её имя к звёздам. Нажмите на имя, чтобы прочитать историю.</p>
 
         <ul class="heroines-list" id="heroines">
+          <li class="heroine">
+            <button class="heroine-btn" aria-expanded="false" aria-controls="h0">
+              <canvas data-letter="ЕП" width="128" height="128" aria-hidden="true"></canvas>
+              <span class="heroine-name">Евфросиния Полоцкая</span>
+              <span class="heroine-role">Около 1104–1167, Полоцк</span>
+              <span class="heroine-toggle" aria-hidden="true"></span>
+            </button>
+            <div class="heroine-body" id="h0"><div class="heroine-body-inner">
+              <span></span>
+              <p>Княжна полоцкая, посвятившая жизнь просвещению и миротворчеству. Она основала женский и мужской монастыри, открыла школы, переписывала книги и объединяла враждующих князей, заложив духовный фундамент белорусской культуры.</p>
+              <p class="heroine-fact">Небесная покровительница Беларуси. По её заказу мастер Лазарь Богша создал знаменитый Крест Евфросинии Полоцкой (1161).</p>
+            </div></div>
+          </li>
+          <li class="heroine">
+            <button class="heroine-btn" aria-expanded="false" aria-controls="h0b">
+              <canvas data-letter="АП" width="128" height="128" aria-hidden="true"></canvas>
+              <span class="heroine-name">Алоиза Пашкевич (Цётка)</span>
+              <span class="heroine-role">1876–1916, Щучинщина и Минск</span>
+              <span class="heroine-toggle" aria-hidden="true"></span>
+            </button>
+            <div class="heroine-body" id="h0b"><div class="heroine-body-inner">
+              <span></span>
+              <p>Выдающаяся поэтесса, педагог и общественная деятельница. В 1906 году составила первый букварь для белорусских детей "Першае чытанне для дзетак беларусаў", защищала родной язык и до конца жизни помогала простым людям как сестра милосердия.</p>
+              <p class="heroine-fact">Одна из основательниц современной белорусской литературы и детской школы на родном языке.</p>
+            </div></div>
+          </li>
           <li class="heroine">
             <button class="heroine-btn" aria-expanded="false" aria-controls="h1">
               <canvas data-letter="ВХ" width="128" height="128" aria-hidden="true"></canvas>
@@ -266,7 +261,7 @@
             </button>
             <div class="heroine-body" id="h2"><div class="heroine-body-inner">
               <span></span>
-              <p>Сельская учительница, которая стала разведчицей партизанского отряда «Неуловимые». Собирала сведения о гарнизонах врага, однажды, будучи раненой, всё равно доставила донесение командованию. Была схвачена и казнена. Ей было двадцать два года.</p>
+              <p>Сельская учительница, которая стала разведчицей партизанского отряда "Неуловимые". Собирала сведения о гарнизонах врага, однажды, будучи раненой, всё равно доставила донесение командованию. Была схвачена и казнена. Ей было двадцать два года.</p>
               <p class="heroine-fact">Герой Советского Союза посмертно, 1965 год.</p>
             </div></div>
           </li>
@@ -279,7 +274,7 @@
             </button>
             <div class="heroine-body" id="h3"><div class="heroine-body-inner">
               <span></span>
-              <p>Приехала к бабушке в Беларусь на летние каникулы 1941 года — и оказалась в оккупации. Вступила в подпольную организацию «Юные мстители», затем стала партизанской разведчицей. Схваченная на задании, не выдала товарищей. Погибла в Полоцке в январе 1944 года, ей было семнадцать.</p>
+              <p>Приехала к бабушке в Беларусь на летние каникулы 1941 года и оказалась в оккупации. Вступила в подпольную организацию "Юные мстители", затем стала партизанской разведчицей. Схваченная на задании, не выдала товарищей. Погибла в Полоцке в январе 1944 года, ей было семнадцать.</p>
               <p class="heroine-fact">Герой Советского Союза посмертно, 1958 год.</p>
             </div></div>
           </li>
@@ -292,8 +287,8 @@
             </button>
             <div class="heroine-body" id="h4"><div class="heroine-body-inner">
               <span></span>
-              <p>В восемнадцать лет возглавила «Юных мстителей» — подпольщиков, которые выводили из строя технику, жгли склады и передавали партизанам разведданные. Когда организацию раскрыли, ушла в партизанский отряд и воевала до освобождения Беларуси.</p>
-              <p class="heroine-fact">Герой Советского Союза, 1958 год. Одна из немногих участниц «Юных мстителей», доживших до Победы.</p>
+              <p>В восемнадцать лет возглавила "Юных мстителей" — подпольщиков, которые выводили из строя технику, жгли склады и передавали партизанам разведданные. Когда организацию раскрыли, ушла в партизанский отряд и воевала до освобождения Беларуси.</p>
+              <p class="heroine-fact">Герой Советского Союза, 1958 год. Одна из немногих участниц "Юных мстителей", доживших до Победы.</p>
             </div></div>
           </li>
           <li class="heroine">
@@ -309,14 +304,28 @@
               <p class="heroine-fact">Все три стали Героями Советского Союза уже в октябре 1943 года.</p>
             </div></div>
           </li>
+          <li class="heroine">
+            <button class="heroine-btn" aria-expanded="false" aria-controls="h6">
+              <canvas data-letter="МВ" width="128" height="128" aria-hidden="true"></canvas>
+              <span class="heroine-name">Марина Василевская</span>
+              <span class="heroine-role">Родилась в Минске · Полёт в 2024</span>
+              <span class="heroine-toggle" aria-hidden="true"></span>
+            </button>
+            <div class="heroine-body" id="h6"><div class="heroine-body-inner">
+              <span></span>
+              <p>Бортпроводница-инструктор из Минска, выбранная из более чем трёх тысяч претенденток. В марте-апреле 2024 года совершила космический полёт на корабле "Союз МС-25" и провела научные эксперименты на борту Международной космической станции.</p>
+              <p class="heroine-fact">Первый космонавт суверенной Республики Беларусь, Герой Беларуси (2024).</p>
+            </div></div>
+          </li>
         </ul>
       </div>
     </section>
-    <!-- 8. Вопросы бабушке -->
+
+    <!-- Вопросы бабушке -->
     <section class="section" id="sprosi" aria-labelledby="ask-title">
       <div class="wrap ask-grid">
         <div>
-          <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#a8142a" stroke-width="2.4"/></svg>Связь поколений</p>
+          <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#b51a2e" stroke-width="2.4"/></svg>Связь поколений</p>
           <h2 id="ask-title" class="reveal">Спросите, пока можно спросить</h2>
           <p class="lead reveal" style="margin-top:24px">Самый важный архив хранится не в музее, а в памяти ваших родных. Вот с чего можно начать разговор.</p>
         </div>
@@ -329,12 +338,13 @@
         </div>
       </div>
     </section>
-    <!-- 9. Вышивка -->
+
+    <!-- Вышивка -->
     <section class="section" id="vyshyvka" aria-labelledby="stitch-title" style="padding-top:0">
       <div class="wrap">
-        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#a8142a" stroke-width="2.4"/></svg>Вышивка</p>
+        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#b51a2e" stroke-width="2.4"/></svg>Вышивка</p>
         <h2 id="stitch-title" class="reveal">Вышейте свой знак памяти</h2>
-        <p class="lead reveal" style="margin-top:24px">Каждый белорусский узор что-то значит. Выберите знак или вышивайте сами: проведите по канве мышью или пальцем. Зеркальный режим сам сделает узор симметричным, как у настоящих мастериц.</p>
+        <p class="lead reveal" style="margin-top:24px">Каждый белорусский узор несёт смысл: от оберега Берегини до синего василька и белого аиста. Выберите знак или вышивайте сами на канве.</p>
 
         <div class="studio-grid">
           <div class="hoop">
@@ -347,6 +357,8 @@
                 <button class="btn motif-btn" data-motif="bereginya" aria-pressed="false"><canvas data-motif="bereginya" data-color="#a8142a" width="56" height="56" aria-hidden="true"></canvas>Берегиня</button>
                 <button class="btn motif-btn" data-motif="tree" aria-pressed="false"><canvas data-motif="tree" data-color="#a8142a" width="56" height="56" aria-hidden="true"></canvas>Древо рода</button>
                 <button class="btn motif-btn" data-motif="ruzha" aria-pressed="false"><canvas data-motif="ruzha" data-color="#a8142a" width="56" height="56" aria-hidden="true"></canvas>Ружа</button>
+                <button class="btn motif-btn" data-motif="vasilek" aria-pressed="false"><canvas data-motif="vasilek" data-color="#2d588e" width="56" height="56" aria-hidden="true"></canvas>Василёк</button>
+                <button class="btn motif-btn" data-motif="busel" aria-pressed="false"><canvas data-motif="busel" data-color="#22262b" width="56" height="56" aria-hidden="true"></canvas>Бусел</button>
               </div>
               <p class="motif-meaning" id="motifMeaning">Выберите знак, чтобы увидеть его значение.</p>
             </fieldset>
@@ -354,6 +366,7 @@
               <legend>Нитка</legend>
               <div class="tool-row" id="colors">
                 <button class="swatch" style="background-color:#a8142a" data-color="#a8142a" aria-pressed="true" aria-label="Красная"></button>
+                <button class="swatch" style="background-color:#2d588e" data-color="#2d588e" aria-pressed="false" aria-label="Васильковая синяя"></button>
                 <button class="swatch" style="background-color:#22262b" data-color="#22262b" aria-pressed="false" aria-label="Чёрная"></button>
                 <button class="swatch" style="background-color:#36603a" data-color="#36603a" aria-pressed="false" aria-label="Зелёная"></button>
                 <button class="swatch" style="background-color:#f1efe8;box-shadow:inset 0 0 0 1px #cfcbbd" data-color="erase" aria-pressed="false" aria-label="Распороть (ластик)"></button>
@@ -371,12 +384,13 @@
         </div>
       </div>
     </section>
-    <!-- 10. Стена памяти -->
+
+    <!-- Стена памяти -->
     <section class="section year" id="stena" aria-labelledby="wall-title">
       <div class="wrap">
-        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#a8142a" stroke-width="2.4"/></svg>Стена памяти</p>
+        <p class="kicker" data-knot><svg class="knot" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="#b51a2e" stroke-width="2.4"/></svg>Стена памяти</p>
         <h2 id="wall-title" class="reveal">Добавьте имя своего героя</h2>
-        <p class="lead reveal" style="margin-top:24px">Прадед, который дошёл до Берлина. Прабабушка, которая кормила партизан. Впишите имя — и оно останется на этой стене.</p>
+        <p class="lead reveal" style="margin-top:24px">Прадед, который дошёл до Берлина. Прабабушка, которая кормила партизан или поднимала страну из руин. Впишите имя — и оно останется на этой стене.</p>
         <form class="wall-form" id="wallForm" novalidate>
           <label class="field">Имя и фамилия
             <input name="name" id="wallName" maxlength="60" autocomplete="off" placeholder="Например, Анна Ковалёва">
@@ -390,10 +404,11 @@
         <ul class="wall" id="wall"></ul>
       </div>
     </section>
-    <!-- 11. Финал -->
+
+    <!-- Финал -->
     <section class="section finale" id="finale" aria-labelledby="fin-title">
-      <h2 id="fin-title">Памятаем.</h2>
-      <p class="lead">Мы помним. Пока помним мы, нить не оборвётся.</p>
+      <h2 id="fin-title">Памятаем. Любім. Беражэм.</h2>
+      <p class="lead">Пока мы знаем свою историю и бережём родную землю, красная нить памяти не оборвётся.</p>
       <canvas class="rushnik" id="rushnik" aria-hidden="true" data-knot="0.5"></canvas>
 
       <footer class="sources">
@@ -401,7 +416,7 @@
           <h3>О проекте</h3>
           <p>Конкурсная работа в номинации «Связь поколений: мы помним».</p>
           <p>Автор: Левчук Мирослав, средняя школа п. Мухавец, 2026.</p>
-          <p>Сайт сделан на HTML, CSS и JavaScript. Полёт сквозь пространство сделан на CSS 3D, вышивка рисуется программно на canvas, плавность — GSAP и Lenis.</p>
+          <p>3D-полёт создан на Three.js (WebGL) со скульптурными памятниками, смоделированными в Blender 4.5, авторскими GLSL-шейдерами и процедурной вышивкой на canvas.</p>
         </div>
         <div>
           <h3>Источники</h3>
@@ -409,6 +424,7 @@
             <li>Указ Президента Республики Беларусь № 1 от 1 января 2026 г. «Об объявлении 2026 года Годом белорусской женщины» — pravo.by</li>
             <li>Мемориальный комплекс «Хатынь» — khatyn.by</li>
             <li>Белорусский государственный музей истории Великой Отечественной войны — warmuseum.by</li>
+            <li>Мемориальный комплекс «Брестская крепость-герой» — brest-fortress.by</li>
             <li>Материалы о белорусских женщинах-партизанках: Национальный архив Республики Беларусь — archives.gov.by</li>
             <li>Сведения о полёте М. Василевской («Союз МС-25», 2024) — открытые публикации СМИ</li>
           </ul>
@@ -445,7 +461,7 @@
   <script src="vendor/ScrollTrigger.min.js"></script>
   <script src="vendor/lenis.min.js"></script>
   <script src="js/stitch.js"></script>
-  <script src="js/space.js"></script>
   <script src="js/interact.js"></script>
+  <script type="module" src="js/flight3d.js"></script>
 </body>
 </html>
