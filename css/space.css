@@ -128,17 +128,18 @@ body.is-space {
   background: rgba(181, 26, 46, 0.22);
 }
 
-/* ---------- левая карточка истории ---------- */
+/* ---------- левая карточка истории (тихая музейная эстетика) ---------- */
 .story-plate {
   position: fixed;
   left: var(--gutter);
   bottom: 84px;
   z-index: 20;
-  width: min(31rem, calc(100vw - var(--gutter) * 2));
-  padding: 20px 24px 22px;
-  background: linear-gradient(155deg, rgba(16, 20, 27, 0.78), rgba(16, 20, 27, 0.56));
-  backdrop-filter: blur(10px);
-  border-left: 3px solid var(--crimson-glow);
+  width: min(27.5rem, calc(100vw - var(--gutter) * 2));
+  padding: 18px 22px 20px;
+  background: linear-gradient(155deg, rgba(11, 15, 22, 0.72), rgba(11, 15, 22, 0.46));
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(236, 232, 222, 0.12);
+  border-left: 2.5px solid var(--crimson-glow);
   color: var(--linen);
   transition: opacity 0.22s ease, transform 0.28s ease, background 0.5s, color 0.5s;
 }
@@ -561,6 +562,20 @@ body.is-space {
   line-height: 1.65;
   margin: 0 0 14px;
 }
+.drawer-facts {
+  margin: 18px 0 4px;
+  padding: 14px 16px 14px 28px;
+  background: rgba(34, 38, 43, 0.045);
+  border-top: 1px solid var(--linen-3);
+  border-bottom: 1px solid var(--linen-3);
+  font-family: var(--sans);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: var(--ink);
+}
+.drawer-facts li + li {
+  margin-top: 6px;
+}
 .drawer-quote {
   margin: 20px 0;
   padding: 14px 18px;
@@ -600,14 +615,17 @@ body.is-space {
 }
 .drawer-photo-frame {
   overflow: hidden;
-  background: #181c22;
+  background: #14181e;
   aspect-ratio: 16 / 10;
 }
 .drawer-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.24);
+  transition: transform 0.35s ease;
+}
+.drawer-photo:hover img {
+  transform: scale(1.04);
 }
 .drawer-photo span {
   display: block;
@@ -714,14 +732,13 @@ body.is-space {
 .pillar-media {
   overflow: hidden;
   border: 1px solid var(--linen-3);
-  background: #181c22;
+  background: #14181e;
   aspect-ratio: 4 / 3;
 }
 .pillar img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.24);
 }
 .motif-btn[aria-pressed="true"] {
   background: #f5f2ea;

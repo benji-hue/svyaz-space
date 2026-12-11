@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../vendor/three/GLTFLoader.js';
+import { RoomEnvironment } from '../vendor/three/environments/RoomEnvironment.js';
+import { EffectComposer } from '../vendor/three/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/three/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/three/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from '../vendor/three/postprocessing/ShaderPass.js';
+import { OutputPass } from '../vendor/three/postprocessing/OutputPass.js';
 import { STOPS } from './journey-data.js';
 import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
 
@@ -17,7 +23,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   const loaderEl = document.getElementById('flightLoader');
   const loaderBar = document.getElementById('loaderBar');
 
-  // Элементы HUD
+  // HUD
   const plateEl = document.getElementById('storyPlate');
   const plateKicker = document.getElementById('plateKicker');
   const plateTitle = document.getElementById('plateTitle');
@@ -36,7 +42,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   const autoPilotBtn = document.getElementById('autoPilotBtn');
   const audioBtn = document.getElementById('audioBtn');
 
-  // Музейный ящик («Подробнее о месте») и лайтбокс
+  // Музейный ящик и лайтбокс
   const drawerEl = document.getElementById('detailDrawer');
   const drawerBackdrop = document.getElementById('drawerBackdrop');
   const drawerClose = document.getElementById('drawerClose');
@@ -78,7 +84,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   }
   window.__lenis = lenis;
 
-  // Меню мобильное
+  // Мобильное меню
   const menuBtn = document.getElementById('menuBtn');
   const navEl = document.getElementById('nav');
   const closeMenu = () => {
@@ -94,7 +100,6 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     });
   }
 
-  // Проверка WebGL и prefers-reduced-motion
   function checkWebGL() {
     try {
       const c = document.createElement('canvas');
@@ -110,13 +115,10 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     if (loaderEl) loaderEl.style.display = 'none';
   }
 
-  // =========================================================================
-  // СТОП-АНКЕРЫ И НАВИГАЦИЯ (работает и в 3D, и в fallback)
-  // =========================================================================
   const N_STOPS = STOPS.length; // 8 (0..7)
   let vh = window.innerHeight || 800;
   let vw = window.innerWidth || 1280;
-  let SEG = vh * 1.15;
+  let SEG = vh * 1.18;
 
   function updateFlightHeight() {
     vh = window.innerHeight || 800;
@@ -176,6 +178,16 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
       p.textContent = pText;
       drawerBody.appendChild(p);
     });
+    if (d.facts && d.facts.length) {
+      const ul = document.createElement('ul');
+      ul.className = 'drawer-facts';
+      d.facts.forEach((f) => {
+        const li = document.createElement('li');
+        li.textContent = f;
+        ul.appendChild(li);
+      });
+      drawerBody.appendChild(ul);
+    }
     drawerQuote.textContent = d.quote;
     drawerQuoteBy.textContent = d.quoteBy;
 
@@ -257,7 +269,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   horizonDots.forEach((btn) => {
     btn.addEventListener('click', () => {
       stopAutoPilot();
-      scrollToStop(parseInt(btn.dataset.stop, 10), 2.1);
+      scrollToStop(parseInt(btn.dataset.stop, 10), 2.0);
     });
   });
 
@@ -271,7 +283,6 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     });
   }
 
-  // Якорные ссылки навигации
   document.querySelectorAll('a[href^="#"]').forEach((a) => {
     a.addEventListener('click', (e) => {
       closeMenu();
@@ -289,7 +300,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     });
   });
 
-  // Автополёт
+  // Автополёт для живой презентации на сцене
   let autoPilot = false;
   let autoRaf = 0;
   function stopAutoPilot() {
@@ -321,11 +332,10 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
         stopAutoPilot();
         return;
       }
-      // Медленнее у ключевых остановок, плавно быстрее в перелётах
       const s = curY / SEG;
       const distToStop = Math.abs(s - Math.round(s));
-      const speedMult = 0.55 + Math.min(1, distToStop * 2.5) * 0.95;
-      const nextY = Math.min(maxFlightY, curY + SEG * 0.14 * speedMult * dt);
+      const speedMult = 0.52 + Math.min(1, distToStop * 2.5) * 0.95;
+      const nextY = Math.min(maxFlightY, curY + SEG * 0.135 * speedMult * dt);
       window.scrollTo(0, nextY);
       if (lenis) lenis.raf(now);
       autoRaf = requestAnimationFrame(step);
@@ -357,15 +367,11 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     }
   }, 1000);
 
-  // Для тестовой доступности и превью
   renderPlate(0);
-
-  if (!use3D) {
-    return;
-  }
+  if (!use3D) return;
 
   // =========================================================================
-  // THREE.JS: СЦЕНА, СВЕТ, НЕБО, МОДЕЛИ И КРИВЫЕ ПОЛЁТА
+  // THREE.JS: СТУДИЙНЫЙ HDR IBL, PBR-МАТЕРИАЛЫ И КИНЕМАТОГРАФИЧЕСКИЙ ПОСТПРОЦЕСС
   // =========================================================================
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -376,47 +382,109 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   renderer.setSize(vw, vh);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.10;
   canvasHost.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x1b2723, 0.014);
+  scene.fog = new THREE.FogExp2(0x161e1b, 0.015);
 
-  const camera = new THREE.PerspectiveCamera(48, vw / vh, 0.15, 420);
+  const camera = new THREE.PerspectiveCamera(46, vw / vh, 0.15, 380);
 
-  // Освещение (плавно меняется по атмосфере каждой остановки)
-  const hemiLight = new THREE.HemisphereLight(0xdce6f2, 0x2a241f, 0.95);
+  // Реальные физические отражения (PMREM Studio IBL)
+  const pmremGen = new THREE.PMREMGenerator(renderer);
+  const envTex = pmremGen.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.82;
+  pmremGen.dispose();
+
+  // Постпроцессинг: Bloom только на ярких источниках + лёгкая киноплёнка и виньетка
+  let composer = null;
+  let bloomPass = null;
+  let gradePass = null;
+  try {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(vw, vh), 0.24, 0.48, 0.96);
+    composer.addPass(bloomPass);
+
+    gradePass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0 },
+        uVignette: { value: 0.34 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uVignette;
+        varying vec2 vUv;
+        float hash(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+        void main() {
+          vec4 c = texture2D(tDiffuse, vUv);
+          vec2 d = vUv - 0.5;
+          float vig = smoothstep(0.96, 0.28, length(d));
+          c.rgb *= mix(1.0 - uVignette, 1.0, vig);
+          float grain = (hash(gl_FragCoord.xy + fract(uTime) * 71.0) - 0.5) * 0.014;
+          c.rgb += grain;
+          gl_FragColor = c;
+        }
+      `
+    });
+    composer.addPass(gradePass);
+    composer.addPass(new OutputPass());
+  } catch (e) {
+    console.warn('EffectComposer fallback:', e);
+    composer = null;
+  }
+
+  // Источники света
+  const hemiLight = new THREE.HemisphereLight(0xdce6f2, 0x26201c, 0.72);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  keyLight.position.set(16, 24, 18);
+  const keyLight = new THREE.DirectionalLight(0xffecd0, 2.3);
+  keyLight.position.set(16, 22, 18);
   scene.add(keyLight);
 
-  const rimLight = new THREE.DirectionalLight(0xd8515c, 0.85);
-  rimLight.position.set(-18, 10, -24);
+  const rimLight = new THREE.DirectionalLight(0xc93b4b, 0.95);
+  rimLight.position.set(-18, 12, -22);
   scene.add(rimLight);
 
-  const flameLight = new THREE.PointLight(0xff6b2b, 0.0, 26, 1.5);
-  flameLight.position.set(1.2, -1.8, -66.2);
+  const flameLight = new THREE.PointLight(0xff6b26, 0.0, 28, 1.45);
+  flameLight.position.set(1.2, -1.7, -66.1);
   scene.add(flameLight);
 
-  const ruzhaLight = new THREE.PointLight(0xe03b4b, 2.5, 22, 1.4);
-  ruzhaLight.position.set(1.5, 0.2, 2.0);
-  scene.add(ruzhaLight);
+  const bookLight = new THREE.PointLight(0xffd28c, 0.85, 16, 1.6);
+  bookLight.position.set(1.8, 3.2, -30.5);
+  scene.add(bookLight);
 
-  // Атмосферный купол неба (GLSL градиент)
+  const libraryLight = new THREE.PointLight(0xffd699, 1.25, 22, 1.5);
+  libraryLight.position.set(3.2, 4.4, -259.0);
+  scene.add(libraryLight);
+
+  // Атмосферы 8 глав
   const ATMOSPHERES = [
-    { top: '#14221e', hor: '#524b3d', bot: '#171f1a', fog: '#1e2723', fd: 0.017, key: '#ffd9a8', ki: 2.2, hemi: 0.98 }, // 0: Рассвет над пущей
-    { top: '#161e2b', hor: '#664a35', bot: '#181615', fog: '#221f21', fd: 0.017, key: '#ffcf94', ki: 2.2, hemi: 0.96 }, // 1: Полоцк и Слово
-    { top: '#0e131c', hor: '#3d201d', bot: '#100e11', fog: '#191418', fd: 0.018, key: '#ffbfa0', ki: 1.85, hemi: 0.85 }, // 2: Брест
-    { top: '#091412', hor: '#1c3025', bot: '#0b120e', fog: '#101d17', fd: 0.022, key: '#c9e0d2', ki: 1.65, hemi: 0.88 }, // 3: Партизанский лес
-    { top: '#121317', hor: '#2e2626', bot: '#131113', fog: '#1b191b', fd: 0.019, key: '#edd8c9', ki: 1.80, hemi: 0.88 }, // 4: Хатынь
-    { top: '#1b2a3b', hor: '#7a5a41', bot: '#212820', fog: '#282d2f', fd: 0.016, key: '#ffe2ad', ki: 2.4, hemi: 1.08 }, // 5: Курган Славы
-    { top: '#03060f', hor: '#0c1d3d', bot: '#02040a', fog: '#040814', fd: 0.002, key: '#ffffff', ki: 2.9, hemi: 0.72 }, // 6: Орбита
-    { top: '#78aad6', hor: '#dfeaf3', bot: '#ece8de', fog: '#dce6ee', fd: 0.008, key: '#fff7e8', ki: 2.6, hemi: 1.42 }  // 7: Минск (светлый день)
+    { top: '#0e1715', hor: '#353129', bot: '#0d1310', fog: '#141c19', fd: 0.015, key: '#ffd9a8', ki: 1.95, hemi: 0.65, env: 0.80 }, // 0: Налибокский рассвет
+    { top: '#111621', hor: '#423124', bot: '#120f0f', fog: '#181517', fd: 0.015, key: '#ffd096', ki: 1.75, hemi: 0.60, env: 0.78 }, // 1: Полоцк и Скорина
+    { top: '#0b0f16', hor: '#2e1817', bot: '#0c0a0d', fog: '#141014', fd: 0.016, key: '#ffbfa0', ki: 1.75, hemi: 0.56, env: 0.72 }, // 2: Брестская крепость
+    { top: '#07100e', hor: '#16261d', bot: '#080e0a', fog: '#0d1712', fd: 0.022, key: '#bfd8cb', ki: 1.45, hemi: 0.60, env: 0.65 }, // 3: Партизанский край
+    { top: '#0e0f13', hor: '#261f1f', bot: '#0f0d0f', fog: '#151316', fd: 0.017, key: '#ecd5c5', ki: 1.65, hemi: 0.58, env: 0.76 }, // 4: Хатынь
+    { top: '#142030', hor: '#664a34', bot: '#171c18', fog: '#202428', fd: 0.014, key: '#ffe2ad', ki: 2.05, hemi: 0.68, env: 0.92 }, // 5: Курган Славы
+    { top: '#02040a', hor: '#091630', bot: '#010308', fog: '#03060e', fd: 0.002, key: '#f2f6ff', ki: 1.75, hemi: 0.36, env: 0.82 }, // 6: Орбита Земли
+    { top: '#17273b', hor: '#4e6c88', bot: '#1a2430', fog: '#223347', fd: 0.010, key: '#ffe8c2', ki: 2.05, hemi: 0.78, env: 1.08 }  // 7: Вечерне-золотой Минск
   ];
 
-  const skyGeo = new THREE.SphereGeometry(260, 32, 20);
+  // Атмосферный купол неба
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -445,30 +513,170 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
       }
     `
   });
-  const skyDome = new THREE.Mesh(skyGeo, skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyMat);
   scene.add(skyDome);
 
   // =========================================================================
-  // КРИВАЯ ПОЛЁТА (кусочная Catmull-Rom по параметру s в [0 .. 7.7])
+  // БИБЛИОТЕКА PBR-МАТЕРИАЛОВ (1024px Albedo + Normal + Roughness + Anisotropy)
   // =========================================================================
-  // Каждый узел: [s, camX, camY, camZ, lookX, lookY, lookZ]
+  const texLoader = new THREE.TextureLoader();
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  function loadTex(url, isColor = true, clamp = false, flipY = true) {
+    const t = texLoader.load(url);
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = t.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    t.flipY = flipY;
+    t.anisotropy = maxAniso;
+    return t;
+  }
+
+  const PBR_LIBRARY = {
+    mat_concrete: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/concrete_albedo.webp', true),
+      normalMap: loadTex('tex/concrete_normal.webp', false),
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: loadTex('tex/concrete_rough.webp', false),
+      roughness: 0.94,
+      metalness: 0.03,
+      envMapIntensity: 0.75
+    }),
+    mat_bronze: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/bronze_albedo.webp', true),
+      normalMap: loadTex('tex/bronze_normal.webp', false),
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: loadTex('tex/bronze_rough.webp', false),
+      metalness: 0.88,
+      roughness: 0.62,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.35,
+      envMapIntensity: 1.5
+    }),
+    mat_granite: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/granite_albedo.webp', true),
+      normalMap: loadTex('tex/granite_normal.webp', false),
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: loadTex('tex/granite_rough.webp', false),
+      metalness: 0.08,
+      roughness: 0.52,
+      clearcoat: 0.52,
+      clearcoatRoughness: 0.20,
+      envMapIntensity: 1.25
+    }),
+    mat_oak: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/oak_albedo.webp', true),
+      normalMap: loadTex('tex/oak_normal.webp', false),
+      normalScale: new THREE.Vector2(1.4, 1.4),
+      roughnessMap: loadTex('tex/oak_rough.webp', false),
+      metalness: 0.02,
+      roughness: 0.88,
+      envMapIntensity: 0.7
+    }),
+    mat_linen: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/linen_albedo.webp', true),
+      normalMap: loadTex('tex/linen_normal.webp', false),
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      roughnessMap: loadTex('tex/linen_rough.webp', false),
+      color: new THREE.Color(0xd8d2c6),
+      metalness: 0.0,
+      roughness: 0.92,
+      envMapIntensity: 0.55
+    }),
+    mat_limestone: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/limestone_albedo.webp', true),
+      normalMap: loadTex('tex/limestone_normal.webp', false),
+      normalScale: new THREE.Vector2(1.3, 1.3),
+      roughnessMap: loadTex('tex/limestone_rough.webp', false),
+      color: new THREE.Color(0xd4cbb8),
+      metalness: 0.02,
+      roughness: 0.90,
+      envMapIntensity: 0.65
+    }),
+    mat_titanium: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/titanium_albedo.webp', true),
+      normalMap: loadTex('tex/titanium_normal.webp', false),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: loadTex('tex/titanium_rough.webp', false),
+      metalness: 0.94,
+      roughness: 0.44,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.7
+    }),
+    mat_glass_facade: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/glass_facade_albedo.webp', true),
+      normalMap: loadTex('tex/glass_facade_normal.webp', false),
+      normalScale: new THREE.Vector2(1.0, 1.0),
+      roughnessMap: loadTex('tex/glass_facade_rough.webp', false),
+      metalness: 0.25,
+      roughness: 0.22,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      emissive: new THREE.Color(0x3a526e),
+      emissiveIntensity: 0.35,
+      envMapIntensity: 1.9
+    }),
+    mat_skaryna_page: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/skaryna_page_albedo.webp', true, true, false),
+      normalMap: loadTex('tex/skaryna_page_normal.webp', false, true, false),
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      color: new THREE.Color(0xe6dcc8),
+      roughness: 0.88,
+      metalness: 0.0,
+      envMapIntensity: 0.45
+    }),
+    mat_solar_cell: new THREE.MeshPhysicalMaterial({
+      map: loadTex('tex/solar_cell_albedo.webp', true, true),
+      normalMap: loadTex('tex/solar_cell_normal.webp', false, true),
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughnessMap: loadTex('tex/solar_cell_rough.webp', false, true),
+      metalness: 0.65,
+      roughness: 0.30,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.65
+    }),
+    mat_crimson_silk: new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0x8e0b1b),
+      normalMap: loadTex('tex/linen_normal.webp', false),
+      normalScale: new THREE.Vector2(0.9, 0.9),
+      roughness: 0.48,
+      metalness: 0.08,
+      emissive: new THREE.Color(0x7c0815),
+      emissiveIntensity: 0.48,
+      envMapIntensity: 0.9
+    }),
+    mat_gold_foil: new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(0xe6be5c),
+      normalMap: loadTex('tex/bronze_normal.webp', false),
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      metalness: 0.95,
+      roughness: 0.24,
+      clearcoat: 0.3,
+      envMapIntensity: 1.75
+    })
+  };
+
+  // =========================================================================
+  // КРИВАЯ ПОЛЁТА (кусочная Catmull-Rom по s в [0 .. 7.7])
+  // =========================================================================
   const KNOTS = [
-    [0.00,  0.2,  0.2,   12.0,   1.4,  0.2,    0.0], // Stop 0: Вход перед воротами Ружи
-    [0.45,  1.5,  0.2,   -2.5,   2.2,  0.6,  -22.0], // Пролёт СКВОЗЬ ворота Ружи
-    [1.00, -3.2,  1.2,  -21.5,   2.4,  0.9,  -34.0], // Stop 1: Софийский собор в Полоцке
-    [1.48,  6.2,  2.0,  -43.5,   2.5,  0.9,  -35.0], // Облет собора справа
-    [2.00, -0.8, -0.2,  -55.5,   1.2,  0.1,  -70.0], // Stop 2: Перед Звездой Бреста и Вечным огнём
-    [2.48,  1.2,  0.2,  -74.0,   0.4,  0.0,  -95.0], // Пролёт СКВОЗЬ Звезду Брестской крепости
-    [3.00,  0.4, -0.3, -103.0,  -0.6,  0.5, -116.0], // Stop 3: Слалом в партизанском сосновом лесу
-    [3.48, -1.2,  0.2, -118.5,   1.4,  0.6, -135.0], // Выход из леса
-    [4.00, -4.4,  1.0, -131.5,   2.8,  1.1, -146.0], // Stop 4: Хатынь (обелиск, колокол, 149 огней)
-    [4.50,  7.4,  2.2, -150.5,   3.4,  1.1, -146.5], // Тихий облёт Хатыни
-    [5.00, -5.6,  0.6, -166.0,   2.3,  1.5, -182.0], // Stop 5: Курган Славы
-    [5.52,  4.8,  6.4, -185.0,   2.2,  4.4, -184.0], // Спиральный взлёт вдоль 4 штыков в небо
-    [6.00, -3.8, 12.6, -210.5,   2.4, 11.4, -224.0], // Stop 6: Орбита Земли, Союз МС-25
-    [6.50,  4.2, 10.2, -234.0,   1.5,  6.2, -248.0], // Спуск с орбиты к Беларуси
-    [7.00, -4.4,  2.2, -248.0,   2.1,  2.3, -262.0], // Stop 7: Минск, белый аист и Нац. библиотека
-    [7.70, -0.6,  3.6, -267.5,   0.8,  3.8, -276.0]  // Финальное растворение в светлом дне
+    [0.00,  0.1,  0.2,   11.8,   1.5,  0.2,    0.0], // Stop 0: Ворота Ружи
+    [0.45,  1.5,  0.2,   -2.5,   2.2,  0.6,  -22.0], // Пролёт сквозь Ружу
+    [1.00, -2.9,  1.1,  -23.2,   2.5,  0.6,  -34.0], // Stop 1: Полоцк · Книга Скорины и Крест
+    [1.48,  6.2,  1.8,  -43.5,   2.5,  0.6,  -35.0],
+    [2.00, -0.8, -0.2,  -55.5,   1.2,  0.1,  -70.0], // Stop 2: Брестская крепость и Вечный огонь
+    [2.48,  1.2,  0.2,  -74.0,   0.4,  0.0,  -95.0], // Пролёт сквозь Звезду
+    [3.00,  0.4, -0.3, -102.5,  -0.4,  0.5, -116.0], // Stop 3: Партизанский сосновый коридор
+    [3.48, -1.2,  0.2, -118.5,   1.6,  0.6, -135.0],
+    [4.00, -4.4,  1.0, -131.5,   2.9,  1.1, -146.0], // Stop 4: Хатынь и колокол
+    [4.50,  7.4,  2.2, -150.5,   3.5,  1.1, -146.5],
+    [5.00, -5.6,  0.7, -166.0,   2.3,  1.6, -182.0], // Stop 5: Курган Славы (4 титановых штыка)
+    [5.52,  4.8,  6.4, -185.0,   2.2,  4.4, -184.0],
+    [6.00, -3.8, 12.6, -210.5,   2.4, 11.4, -224.0], // Stop 6: Орбита · Союз МС-25
+    [6.50,  4.2, 10.2, -234.0,   1.5,  6.2, -248.0],
+    [7.00, -4.4,  2.3, -248.0,   2.2,  2.4, -262.0], // Stop 7: Минск · Кристалл и Крылья
+    [7.70, -0.6,  3.6, -267.5,   0.8,  3.8, -276.0]
   ];
 
   function catmullVec(p0, p1, p2, p3, t, out) {
@@ -496,45 +704,40 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     catmullVec(lookPts[i0], lookPts[i1], lookPts[i2], lookPts[i3], t, outLook);
   }
 
-  // Лёгкое «притяжение» (замедление) у каждой из 8 главных остановок
   function applyStopDwell(rawS) {
     if (rawS >= 7.0) return rawS;
     const i = Math.floor(rawS);
     const f = rawS - i;
-    // Мягкая S-кривая: дольше любуемся памятником на целых значениях s
     const eased = f - 0.16 * Math.sin(f * Math.PI * 2) / (Math.PI * 2) * 2.2;
     return i + Math.max(0, Math.min(1, eased));
   }
 
   // =========================================================================
-  // ЖИВАЯ КРАСНАЯ НИТЬ БЕЛАРУСИ (TubeGeometry + анимированный шейдер)
+  // ТОНКАЯ ШЁЛКОВАЯ КРАСНАЯ НИТЬ + ЗОЛОТАЯ ЖИЛА (утончённая, с Bloom-импульсом)
   // =========================================================================
   const threadControlPts = [
-    new THREE.Vector3(1.1, -0.9, 10.5),
-    new THREE.Vector3(1.5, -0.5, 0.0),    // Сквозь Ружу
-    new THREE.Vector3(2.4, -0.7, -23.0),
-    new THREE.Vector3(0.4, -1.2, -36.5),  // Вокруг Софии
-    new THREE.Vector3(1.2, -1.4, -58.0),
-    new THREE.Vector3(1.2, -0.6, -70.0),  // Сквозь Звезду Бреста над Вечным огнём
-    new THREE.Vector3(0.3, -1.3, -96.0),
-    new THREE.Vector3(0.8, -1.2, -108.0), // Между партизанских сосен
-    new THREE.Vector3(-0.7, -1.1, -120.0),
-    new THREE.Vector3(0.8, -1.5, -136.0),
-    new THREE.Vector3(4.9, -1.3, -148.0), // Вокруг Хатыни
-    new THREE.Vector3(0.6, -1.6, -170.0),
-    new THREE.Vector3(4.2,  3.2, -183.5), // Вдоль штыков Кургана Славы
-    new THREE.Vector3(0.2, 10.6, -214.0), // Подъём на орбиту
-    new THREE.Vector3(3.2, 10.4, -225.0),
-    new THREE.Vector3(0.0, -0.35, -252.5), // Возвращение в Минск (под кристаллом)
-    new THREE.Vector3(3.1, -0.55, -265.0)
+    new THREE.Vector3(1.1, -0.95, 10.5),
+    new THREE.Vector3(1.5, -0.65, 0.0),
+    new THREE.Vector3(2.2, -0.90, -23.0),
+    new THREE.Vector3(0.4, -1.25, -36.5),
+    new THREE.Vector3(1.2, -1.55, -58.0),
+    new THREE.Vector3(1.2, -0.75, -70.0),
+    new THREE.Vector3(0.3, -1.35, -96.0),
+    new THREE.Vector3(0.8, -1.25, -108.0),
+    new THREE.Vector3(-0.7, -1.15, -120.0),
+    new THREE.Vector3(0.8, -1.65, -136.0),
+    new THREE.Vector3(4.9, -1.45, -148.0),
+    new THREE.Vector3(0.6, -1.75, -170.0),
+    new THREE.Vector3(4.2,  3.2, -183.5),
+    new THREE.Vector3(0.2, 10.6, -214.0),
+    new THREE.Vector3(3.2, 10.3, -225.0),
+    new THREE.Vector3(0.0, -0.55, -252.5),
+    new THREE.Vector3(3.1, -0.75, -265.0)
   ];
   const threadCurve = new THREE.CatmullRomCurve3(threadControlPts, false, 'centripetal', 0.4);
-  const threadGeo = new THREE.TubeGeometry(threadCurve, 340, 0.068, 8, false);
+  const threadGeo = new THREE.TubeGeometry(threadCurve, 420, 0.024, 8, false);
   const threadMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uProg: { value: 0 }
-    },
+    uniforms: { uTime: { value: 0 }, uProg: { value: 0 } },
     vertexShader: `
       varying vec2 vUv;
       void main() {
@@ -547,45 +750,98 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
       uniform float uProg;
       varying vec2 vUv;
       void main() {
-        float weave = 0.5 + 0.5 * sin(vUv.x * 520.0 + vUv.y * 12.0);
-        float pulse = exp(-pow((vUv.x - uProg) * 14.0, 2.0));
-        float wave = 0.5 + 0.5 * sin(vUv.x * 40.0 - uTime * 3.0);
-        vec3 baseRed = vec3(0.46, 0.04, 0.08);
-        vec3 brightRed = vec3(0.84, 0.11, 0.18);
-        vec3 goldGlow = vec3(1.0, 0.76, 0.45);
-        vec3 col = mix(baseRed, brightRed, weave * 0.65 + wave * 0.25);
-        col = mix(col, goldGlow, pulse * 0.65);
+        float twist = 0.5 + 0.5 * sin(vUv.x * 780.0 + vUv.y * 12.56);
+        float pulse = exp(-pow((vUv.x - uProg) * 18.0, 2.0));
+        float flow = 0.5 + 0.5 * sin(vUv.x * 48.0 - uTime * 2.6);
+        vec3 deepCrimson = vec3(0.42, 0.02, 0.05);
+        vec3 silkRed = vec3(0.95, 0.08, 0.14);
+        vec3 rubyPulse = vec3(1.50, 0.24, 0.30);
+        vec3 col = mix(deepCrimson, silkRed, twist * 0.65 + flow * 0.22);
+        col = mix(col, rubyPulse, pulse * 0.80);
         gl_FragColor = vec4(col, 1.0);
       }
     `
   });
-  const threadMesh = new THREE.Mesh(threadGeo, threadMat);
-  scene.add(threadMesh);
+  scene.add(new THREE.Mesh(threadGeo, threadMat));
 
-  // 8 светящихся узлов-крестиков вдоль нити
-  const knotGeo = new THREE.OctahedronGeometry(0.24, 0);
-  const knotMat = new THREE.MeshStandardMaterial({
-    color: 0xc92a3f,
-    emissive: 0xd9384a,
-    emissiveIntensity: 1.4,
-    roughness: 0.3
+  // Тончайшая золотая нить-спутник
+  const goldPts = threadCurve.getPoints(160).map((p, i) => {
+    const a = i * 0.45;
+    return new THREE.Vector3(p.x + Math.cos(a) * 0.045, p.y + Math.sin(a) * 0.045, p.z);
   });
-  const threadKnots = [];
-  for (let i = 0; i < 8; i++) {
-    const t = 0.06 + (i / 7) * 0.88;
-    const knot = new THREE.Mesh(knotGeo, knotMat);
-    knot.position.copy(threadCurve.getPointAt(t));
-    scene.add(knot);
-    threadKnots.push(knot);
-  }
+  const goldCurve = new THREE.CatmullRomCurve3(goldPts);
+  const goldThreadMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(goldCurve, 320, 0.007, 6, false),
+    new THREE.MeshBasicMaterial({ color: 0xdfb15a, transparent: true, opacity: 0.72 })
+  );
+  scene.add(goldThreadMesh);
 
   // =========================================================================
-  // СПЕЦИАЛЬНЫЕ ЭФФЕКТЫ: ОГОНЬ БРЕСТА, ИСКРЫ И СТЕЛЫ ХАТЫНИ, ЗЕМЛЯ И ЧАСТИЦЫ
+  // ИЗОГНУТЫЕ 2000px ПАНОРАМНЫЕ ЦИКЛОРАМЫ (бесшовное растворение в тумане!)
+  // =========================================================================
+  const PANO_SPECS = [
+    { stop: 0, src: 'img/full/forest.webp',  pos: [1.8, 0.5, -16.5],   rotY: -0.05, r: 22, h: 17, tint: '#d8e3d6', bright: 0.72 },
+    { stop: 1, src: 'img/full/sophia.webp',  pos: [5.5, 1.8, -46.5],   rotY: -0.26, r: 22, h: 17, tint: '#ffe3bf', bright: 0.76 },
+    { stop: 2, src: 'img/full/brest2.webp',  pos: [1.5, 1.0, -86.0],   rotY:  0.00, r: 23, h: 18, tint: '#e6c8bc', bright: 0.68 },
+    { stop: 3, src: 'img/full/pine.webp',    pos: [-1.5, 0.8, -124.5], rotY:  0.06, r: 24, h: 19, tint: '#bdd8c8', bright: 0.64 },
+    { stop: 4, src: 'img/full/khatyn1.webp', pos: [6.4, 1.4, -159.5],  rotY: -0.28, r: 23, h: 18, tint: '#ded4cc', bright: 0.66 },
+    { stop: 5, src: 'img/full/kurgan.webp',  pos: [5.8, 2.5, -196.5],  rotY: -0.25, r: 24, h: 19, tint: '#ffe3bd', bright: 0.76 },
+    { stop: 7, src: 'img/full/minsk.webp',   pos: [6.0, 2.4, -276.0],  rotY: -0.24, r: 25, h: 19, tint: '#dceaff', bright: 0.88 }
+  ];
+
+  const panoramas = PANO_SPECS.map((sp) => {
+    // Открытый цилиндр, обращённый вогнутой стороной к камере
+    const geo = new THREE.CylinderGeometry(sp.r, sp.r, sp.h, 48, 1, true, Math.PI - 0.68, 1.36);
+    const tex = loadTex(sp.src, true, true);
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.BackSide,
+      uniforms: {
+        uMap: { value: tex },
+        uTint: { value: new THREE.Color(sp.tint) },
+        uOpacity: { value: 0.0 },
+        uBright: { value: sp.bright }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = vec2(1.0 - uv.x, uv.y);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uMap;
+        uniform vec3 uTint;
+        uniform float uOpacity;
+        uniform float uBright;
+        varying vec2 vUv;
+        void main() {
+          vec4 tx = texture2D(uMap, vUv);
+          // Мягкое эллиптическое растворение всех 4 краёв в туман
+          float fx = smoothstep(0.0, 0.22, vUv.x) * smoothstep(1.0, 0.78, vUv.x);
+          float fy = smoothstep(0.0, 0.24, vUv.y) * smoothstep(1.0, 0.76, vUv.y);
+          float alpha = fx * fy * uOpacity;
+          vec3 col = tx.rgb * uTint * uBright;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    // Смещаем центр цилиндра вперёд так, чтобы вогнутая стенка находилась точно на sp.pos
+    mesh.position.set(sp.pos[0], sp.pos[1], sp.pos[2] + sp.r);
+    mesh.rotation.y = sp.rotY;
+    scene.add(mesh);
+    return { mesh, mat, stop: sp.stop };
+  });
+
+  // =========================================================================
+  // СПЕЦИАЛЬНЫЕ ЭФФЕКТЫ: ВЕЧНЫЙ ОГОНЬ, 149 МЯГКИХ СВЕЧЕЙ ХАТЫНИ, ЗЕМЛЯ И ПЫЛЬЦА
   // =========================================================================
 
-  // 1. Живой GLSL Вечный огонь Брестской крепости
-  const flameGeo = new THREE.ConeGeometry(0.46, 1.65, 20, 12, true);
-  flameGeo.translate(0, 0.82, 0);
+  // 1. Живой многослойный Вечный огонь Брестской крепости
+  const flameGeo = new THREE.ConeGeometry(0.46, 1.72, 24, 16, true);
+  flameGeo.translate(0, 0.85, 0);
   const flameMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -599,9 +855,8 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
         vUv = uv;
         vec3 p = position;
         float h = uv.y;
-        float sway = sin(uTime * 5.2 + h * 6.0) * 0.11 * h + cos(uTime * 8.1 + h * 9.0) * 0.05 * h;
-        p.x += sway;
-        p.z += cos(uTime * 4.5 + h * 5.0) * 0.08 * h;
+        p.x += sin(uTime * 5.6 + h * 6.5) * 0.11 * h + cos(uTime * 9.0 + h * 10.0) * 0.045 * h;
+        p.z += cos(uTime * 4.8 + h * 5.5) * 0.08 * h;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
@@ -610,163 +865,169 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
       varying vec2 vUv;
       void main() {
         float h = vUv.y;
-        float flicker = 0.65 + 0.35 * sin(uTime * 11.0 + vUv.x * 18.0 - h * 14.0);
-        float alpha = (1.0 - smoothstep(0.15, 1.0, h)) * smoothstep(0.0, 0.12, h) * flicker * 0.92;
-        vec3 core = vec3(1.0, 0.92, 0.65);
-        vec3 mid = vec3(1.0, 0.42, 0.12);
-        vec3 tip = vec3(0.75, 0.10, 0.14);
-        vec3 col = mix(core, mid, smoothstep(0.0, 0.48, h));
-        col = mix(col, tip, smoothstep(0.48, 0.95, h));
+        float flick = 0.68 + 0.32 * sin(uTime * 12.0 + vUv.x * 18.0 - h * 15.0);
+        float alpha = (1.0 - smoothstep(0.14, 1.0, h)) * smoothstep(0.0, 0.10, h) * flick * 0.95;
+        vec3 core = vec3(1.5, 1.32, 0.82);
+        vec3 mid  = vec3(1.35, 0.48, 0.12);
+        vec3 tip  = vec3(0.85, 0.10, 0.12);
+        vec3 col = mix(core, mid, smoothstep(0.0, 0.45, h));
+        col = mix(col, tip, smoothstep(0.45, 0.96, h));
         gl_FragColor = vec4(col, alpha);
       }
     `
   });
   const flameMesh = new THREE.Mesh(flameGeo, flameMat);
-  flameMesh.position.set(1.2, -2.76, -66.22);
+  flameMesh.position.set(1.2, -2.62, -66.22);
   scene.add(flameMesh);
 
-  // 2. Хатынь: 149 искр-крестиков (75 красных детей, 74 светлых взрослых)
-  const crossShapeGeo = new THREE.OctahedronGeometry(0.11, 0);
-  const crossMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const khatynSparks = new THREE.InstancedMesh(crossShapeGeo, crossMat, 149);
+  // Восходящие искры Вечного огня (мягкие боке-точки)
+  const emberCount = 60;
+  const emberPos = new Float32Array(emberCount * 3);
+  const emberPhase = new Float32Array(emberCount);
+  for (let i = 0; i < emberCount; i++) {
+    emberPhase[i] = i / emberCount;
+    emberPos[i * 3] = 1.2;
+    emberPos[i * 3 + 1] = -2.4;
+    emberPos[i * 3 + 2] = -66.2;
+  }
+  const emberGeo = new THREE.BufferGeometry();
+  emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+  const softDotMat = (colorHex, sizePx, opacity = 0.9) => new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uColor: { value: new THREE.Color(colorHex) },
+      uSize: { value: sizePx * Math.min(window.devicePixelRatio || 1, 2) },
+      uOpacity: { value: opacity }
+    },
+    vertexShader: `
+      uniform float uSize;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = uSize * (14.0 / max(2.0, -mv.z));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float glow = smoothstep(0.5, 0.04, d);
+        gl_FragColor = vec4(uColor * (0.9 + glow * 0.9), glow * glow * uOpacity);
+      }
+    `
+  });
+  const brestEmbers = new THREE.Points(emberGeo, softDotMat(0xff7e33, 9.5, 0.95));
+  scene.add(brestEmbers);
+
+  // 2. Хатынь: 149 мягких светящихся огоньков памяти (75 рубиновых детей, 74 тёплых взрослых)
+  const kPos = new Float32Array(149 * 3);
+  const kCol = new Float32Array(149 * 3);
   const sparkData = [];
-  const dummy = new THREE.Object3D();
-  const cChild = new THREE.Color('#e03146');
-  const cAdult = new THREE.Color('#ece8de');
+  const cChild = new THREE.Color('#ff2e45');
+  const cAdult = new THREE.Color('#fff2d6');
   for (let i = 0; i < 149; i++) {
     const isChild = i < 75;
     const ang = (i / 149) * Math.PI * 16 + (i % 5) * 0.7;
-    const rad = 2.1 + ((i * 37) % 100) / 100 * 5.8;
+    const rad = 2.0 + ((i * 37) % 100) / 100 * 5.6;
     const yBase = -2.4 + ((i * 53) % 100) / 100 * 7.8;
-    sparkData.push({ ang, rad, yBase, speed: 0.08 + (i % 7) * 0.015, phase: i * 0.4 });
-    khatynSparks.setColorAt(i, isChild ? cChild : cAdult);
+    sparkData.push({ ang, rad, yBase, speed: 0.06 + (i % 7) * 0.012, phase: i * 0.4 });
+    const cc = isChild ? cChild : cAdult;
+    kCol[i * 3] = cc.r; kCol[i * 3 + 1] = cc.g; kCol[i * 3 + 2] = cc.b;
   }
-  khatynSparks.instanceColor.needsUpdate = true;
+  const kGeo = new THREE.BufferGeometry();
+  kGeo.setAttribute('position', new THREE.BufferAttribute(kPos, 3));
+  kGeo.setAttribute('color', new THREE.BufferAttribute(kCol, 3));
+  const kMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexColors: true,
+    uniforms: { uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+    vertexShader: `
+      uniform float uDpr;
+      varying vec3 vColor;
+      void main() {
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = 15.0 * uDpr * (15.0 / max(3.0, -mv.z));
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float core = smoothstep(0.24, 0.0, d);
+        float halo = smoothstep(0.50, 0.05, d);
+        vec3 col = vColor * (0.8 + core * 1.4);
+        gl_FragColor = vec4(col, halo * halo * 0.92);
+      }
+    `
+  });
+  const khatynSparks = new THREE.Points(kGeo, kMat);
   scene.add(khatynSparks);
 
-  // Волна звона колокола Хатыни
-  const bellWaveGeo = new THREE.RingGeometry(0.55, 0.68, 48);
-  const bellWaveMat = new THREE.MeshBasicMaterial({
-    color: 0xe6be6a,
-    transparent: true,
-    opacity: 0,
-    side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending
-  });
-  const bellWaveMesh = new THREE.Mesh(bellWaveGeo, bellWaveMat);
-  bellWaveMesh.position.set(3.8, 4.75, -146.0);
+  // Золотая волна звона колокола Хатыни
+  const bellWaveMesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.66, 56),
+    new THREE.MeshBasicMaterial({ color: 0xf2c977, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+  );
+  bellWaveMesh.position.set(3.8, 4.78, -146.0);
   bellWaveMesh.rotation.x = Math.PI * 0.35;
   scene.add(bellWaveMesh);
 
-  // 30 стел «Каждый третий» вокруг мемориала Хатыни
-  const stelaGeo = new THREE.BoxGeometry(0.24, 2.1, 0.12);
-  const stelaMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.05 });
-  const stelaeMesh = new THREE.InstancedMesh(stelaGeo, stelaMat, 30);
-  const stelaAlive = new THREE.Color('#dcd7cb');
-  const stelaLost = new THREE.Color('#393c43');
+  // 30 гранитных стел «Каждый третий» вокруг Хатыни
+  const stelaeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 2.1, 0.11), PBR_LIBRARY.mat_granite, 30);
+  const dummy = new THREE.Object3D();
+  const sAlive = new THREE.Color('#c8c3b8');
+  const sLost = new THREE.Color('#2a2d33');
   for (let i = 0; i < 30; i++) {
     const row = Math.floor(i / 10);
     const col = i % 10;
     const ang = -1.15 + (col / 9) * 2.3;
-    const r = 8.2 + row * 2.6;
+    const r = 8.4 + row * 2.5;
     dummy.position.set(3.8 + Math.sin(ang) * r, -2.55, -146.0 - Math.cos(ang) * r);
     dummy.rotation.set(0, -ang, 0);
     const lost = i % 3 === 2;
-    dummy.scale.set(1, lost ? 0.65 : 1.0, 1);
+    dummy.scale.set(1, lost ? 0.62 : 1.0, 1);
     dummy.updateMatrix();
     stelaeMesh.setMatrixAt(i, dummy.matrix);
-    stelaeMesh.setColorAt(i, lost ? stelaLost : stelaAlive);
+    stelaeMesh.setColorAt(i, lost ? sLost : sAlive);
   }
   stelaeMesh.instanceColor.needsUpdate = true;
   scene.add(stelaeMesh);
 
-  // Земляные/туманные основания и мягкие световые ореолы у ключевых памятников
-  function makeRadialTexture(innerHex, outerAlpha = 0) {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
-    const cx = c.getContext('2d');
-    const g = cx.createRadialGradient(128, 128, 6, 128, 128, 128);
-    g.addColorStop(0, innerHex);
-    g.addColorStop(0.55, innerHex.replace(/[\d.]+\)$/, '0.35)'));
-    g.addColorStop(1, `rgba(0,0,0,${outerAlpha})`);
-    cx.fillStyle = g;
-    cx.fillRect(0, 0, 256, 256);
-    return new THREE.CanvasTexture(c);
-  }
-  const groundDiscTex = makeRadialTexture('rgba(34, 42, 36, 0.82)');
-  const groundDiscGeo = new THREE.CircleGeometry(15, 36);
-  groundDiscGeo.rotateX(-Math.PI / 2);
-  const groundConfigs = [
-    { pos: [3.1, -2.55, -34.0], col: 0x3b352e, s: 1.0 },
-    { pos: [1.2, -3.25, -70.0], col: 0x262930, s: 1.15 },
-    { pos: [0.0, -3.85, -108.0], col: 0x1b2b20, s: 1.4 },
-    { pos: [3.8, -3.65, -146.0], col: 0x282627, s: 1.2 },
-    { pos: [3.5, -4.45, -182.0], col: 0x2a3529, s: 1.25 },
-    { pos: [3.3, -1.65, -262.0], col: 0xd9d4c7, s: 1.25 }
-  ];
-  const groundDiscs = groundConfigs.map((cfg, idx) => {
-    const m = new THREE.Mesh(
-      groundDiscGeo,
-      new THREE.MeshBasicMaterial({ map: groundDiscTex, color: cfg.col, transparent: true, depthWrite: false })
-    );
-    m.position.set(...cfg.pos);
-    m.scale.setScalar(cfg.s);
-    scene.add(m);
-    return { m, stop: idx === 0 ? 1 : idx + 1 };
-  });
-
-  const haloTex = makeRadialTexture('rgba(255, 210, 145, 0.42)');
-  const haloConfigs = [
-    { pos: [1.5, 0.2, -0.5], col: 0xc92a3f, scale: 11, stop: 0 },
-    { pos: [3.1, 2.2, -34.0], col: 0xffc875, scale: 13, stop: 1 },
-    { pos: [1.2, -1.4, -66.5], col: 0xff6b2b, scale: 8, stop: 2 },
-    { pos: [3.8, 3.2, -146.0], col: 0xe6be6a, scale: 11, stop: 4 },
-    { pos: [3.5, 2.6, -182.0], col: 0xffd28e, scale: 14, stop: 5 },
-    { pos: [3.3, 2.4, -262.0], col: 0xaad8f5, scale: 14, stop: 7 }
-  ];
-  const haloSprites = haloConfigs.map((h) => {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: haloTex,
-      color: h.col,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    }));
-    sp.position.set(...h.pos);
-    sp.scale.setScalar(h.scale);
-    scene.add(sp);
-    return { sp, stop: h.stop };
-  });
-
-  // 3. Орбита: Земля + оптическая атмосфера с эффектом Френеля + звёздное поле
+  // 3. Орбитальная Земля (2048x1024 поверхность + облака + оптика Френеля)
   const earthGroup = new THREE.Group();
   earthGroup.position.set(2.0, -33.5, -242.0);
   scene.add(earthGroup);
 
-  const earthTexCanvas = document.createElement('canvas');
-  earthTexCanvas.width = 512;
-  earthTexCanvas.height = 256;
-  const ectx = earthTexCanvas.getContext('2d');
-  const gradE = ectx.createLinearGradient(0, 0, 0, 256);
-  gradE.addColorStop(0, '#10284e');
-  gradE.addColorStop(0.45, '#19457a');
-  gradE.addColorStop(0.55, '#255c47');
-  gradE.addColorStop(1, '#122c52');
-  ectx.fillStyle = gradE;
-  ectx.fillRect(0, 0, 512, 256);
-  ectx.fillStyle = 'rgba(240, 246, 255, 0.28)';
-  for (let i = 0; i < 70; i++) {
-    ectx.beginPath();
-    ectx.ellipse((i * 73) % 512, 40 + (i * 41) % 175, 22 + (i % 5) * 9, 5 + (i % 3) * 3, 0.2, 0, Math.PI * 2);
-    ectx.fill();
-  }
-  const earthTex = new THREE.CanvasTexture(earthTexCanvas);
   const earthMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(42, 48, 32),
-    new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.72, metalness: 0.08 })
+    new THREE.SphereGeometry(42, 64, 40),
+    new THREE.MeshStandardMaterial({
+      map: loadTex('tex/earth_orbit_albedo.webp', true),
+      color: new THREE.Color(0xa6b8cc),
+      roughness: 0.88,
+      metalness: 0.04
+    })
   );
   earthGroup.add(earthMesh);
+
+  const cloudsMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(42.45, 64, 40),
+    new THREE.MeshStandardMaterial({
+      map: loadTex('tex/earth_orbit_clouds.webp', true),
+      color: new THREE.Color(0xcfdaf0),
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+      roughness: 0.95
+    })
+  );
+  earthGroup.add(cloudsMesh);
 
   const atmosMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -787,107 +1048,85 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
       varying vec3 vNormal;
       varying vec3 vView;
       void main() {
-        float rim = pow(clamp(1.0 + dot(vNormal, vView), 0.0, 1.0), 3.2);
-        vec3 col = mix(vec3(0.24, 0.58, 0.96), vec3(1.0, 0.82, 0.52), rim * 0.35);
+        float rim = pow(clamp(1.0 + dot(vNormal, vView), 0.0, 1.0), 3.4);
+        vec3 col = mix(vec3(0.24, 0.62, 1.15), vec3(1.25, 0.88, 0.52), rim * 0.38);
         gl_FragColor = vec4(col, rim * 0.95);
       }
     `
   });
-  const atmosMesh = new THREE.Mesh(new THREE.SphereGeometry(44.2, 48, 32), atmosMat);
-  earthGroup.add(atmosMesh);
+  earthGroup.add(new THREE.Mesh(new THREE.SphereGeometry(44.4, 56, 36), atmosMat));
 
-  // Звёзды вокруг орбитального сектора
-  const starCount = 750;
+  // Звёздное поле на орбите (тонкие точки)
+  const starCount = 900;
   const starPos = new Float32Array(starCount * 3);
   for (let i = 0; i < starCount; i++) {
     starPos[i * 3] = (Math.sin(i * 12.9898) * 43758.5453 % 1) * 140 - 70;
-    starPos[i * 3 + 1] = 8 + Math.abs((Math.sin(i * 78.233) * 19341.12 % 1)) * 65;
+    starPos[i * 3 + 1] = 6 + Math.abs((Math.sin(i * 78.233) * 19341.12 % 1)) * 68;
     starPos[i * 3 + 2] = -180 - Math.abs((Math.sin(i * 39.42) * 31415.9 % 1)) * 120;
   }
   const starGeo = new THREE.BufferGeometry();
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xf6f3ea, size: 0.28, transparent: true, opacity: 0.0 });
-  const starPoints = new THREE.Points(starGeo, starMat);
-  scene.add(starPoints);
+  const starMat = softDotMat(0xf4f6ff, 5.0, 0.0);
+  scene.add(new THREE.Points(starGeo, starMat));
 
-  // 4. Взвешенные частицы воздуха (пыльца, угли, светлячки, пепел, солнечный свет)
-  const dustCount = 480;
+  // 4. Взвешенная мягкая пыльца/пыль в воздухе
+  const dustCount = 380;
   const dustPos = new Float32Array(dustCount * 3);
-  const dustBase = [];
   for (let i = 0; i < dustCount; i++) {
-    const x = ((i * 79) % 100 / 100 - 0.5) * 34;
-    const y = ((i * 53) % 100 / 100 - 0.5) * 24;
-    const z = -((i / dustCount) * 280) + 14;
-    dustBase.push(x, y, z);
-    dustPos[i * 3] = x; dustPos[i * 3 + 1] = y; dustPos[i * 3 + 2] = z;
+    dustPos[i * 3] = ((i * 79) % 100 / 100 - 0.5) * 32;
+    dustPos[i * 3 + 1] = ((i * 53) % 100 / 100 - 0.5) * 22;
+    dustPos[i * 3 + 2] = -((i / dustCount) * 280) + 14;
   }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-  const dustMat = new THREE.PointsMaterial({
-    color: 0xe8e0cf,
-    size: 0.14,
-    transparent: true,
-    opacity: 0.6,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-  const dustPoints = new THREE.Points(dustGeo, dustMat);
-  scene.add(dustPoints);
+  const dustMat = softDotMat(0xefe6d4, 5.5, 0.45);
+  scene.add(new THREE.Points(dustGeo, dustMat));
 
-  // =========================================================================
-  // АРХИВНЫЕ ФОТОПЛАСТИНЫ ВДОЛЬ МАРШРУТА (музейное сопровождение 3D-скульптур)
-  // =========================================================================
-  const texLoader = new THREE.TextureLoader();
-  const PLAQUES = [
-    { src: 'img/rushniki.webp', pos: [5.4, 2.2, -5.5],    rotY: -0.42, w: 2.8, h: 1.9, stop: 0 },
-    { src: 'img/brest1.jpg',    pos: [5.4, 1.8, -62.5],   rotY: -0.46, w: 2.8, h: 1.9, stop: 2 },
-    { src: 'img/poster.jpg',    pos: [-4.1, 3.3, -106.0], rotY: 0.38,  w: 2.1, h: 2.6, stop: 3 },
-    { src: 'img/partisanki.webp', pos: [4.8, 3.3, -112.0], rotY: -0.40, w: 2.8, h: 1.9, stop: 3 },
-    { src: 'img/khatyn2.jpg',   pos: [7.4, 2.4, -143.5],  rotY: -0.45, w: 2.8, h: 1.9, stop: 4 },
-    { src: 'img/parade.jpg',    pos: [7.6, 2.7, -176.5],  rotY: -0.48, w: 2.8, h: 1.9, stop: 5 },
-    { src: 'img/soyuz.webp',    pos: [-3.4, 14.0, -219.5], rotY: 0.36, w: 2.8, h: 1.9, stop: 6 },
-    { src: 'img/minsk.webp',    pos: [7.6, 3.3, -258.5],  rotY: -0.46, w: 2.9, h: 1.9, stop: 7 }
-  ];
-  const plaqueMeshes = [];
-  PLAQUES.forEach((pl) => {
-    const grp = new THREE.Group();
-    grp.position.set(...pl.pos);
-    grp.rotation.y = pl.rotY;
-
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(pl.w + 0.14, pl.h + 0.14, 0.06),
-      new THREE.MeshStandardMaterial({ color: 0xe6e0d2, roughness: 0.72, metalness: 0.08 })
+  // Земляные отражающие основания под скульптурами
+  function makeRadialTexture(innerRgba) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const cx = c.getContext('2d');
+    const g = cx.createRadialGradient(128, 128, 6, 128, 128, 128);
+    g.addColorStop(0, innerRgba);
+    g.addColorStop(0.5, innerRgba.replace(/[\d.]+\)$/, '0.28)'));
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    cx.fillStyle = g;
+    cx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
+  }
+  const groundDiscTex = makeRadialTexture('rgba(20, 24, 28, 0.85)');
+  const groundDiscGeo = new THREE.CircleGeometry(14, 36);
+  groundDiscGeo.rotateX(-Math.PI / 2);
+  const groundDiscs = [
+    { pos: [3.1, -2.55, -34.0], col: 0x26211c, stop: 1 },
+    { pos: [1.2, -3.25, -70.0], col: 0x1c1e24, stop: 2 },
+    { pos: [0.0, -3.85, -108.0], col: 0x121c15, stop: 3 },
+    { pos: [3.8, -3.65, -146.0], col: 0x1e1c1e, stop: 4 },
+    { pos: [3.5, -4.45, -182.0], col: 0x1d2320, stop: 5 },
+    { pos: [3.3, -1.65, -262.0], col: 0x1f2d3d, stop: 7 }
+  ].map((cfg) => {
+    const m = new THREE.Mesh(
+      groundDiscGeo,
+      new THREE.MeshBasicMaterial({ map: groundDiscTex, color: cfg.col, transparent: true, depthWrite: false })
     );
-    grp.add(frame);
-
-    const imgMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    texLoader.load(pl.src, (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.repeat.set(0.80, 0.80);
-      tex.offset.set(0.10, 0.10);
-      imgMat.map = tex;
-      imgMat.needsUpdate = true;
-    });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(pl.w, pl.h), imgMat);
-    plane.position.z = 0.036;
-    grp.add(plane);
-
-    scene.add(grp);
-    plaqueMeshes.push({ grp, baseY: pl.pos[1], stop: pl.stop });
+    m.position.set(...cfg.pos);
+    scene.add(m);
+    return { m, stop: cfg.stop };
   });
 
   // =========================================================================
-  // ЗАГРУЗКА 8 МОДЕЛЕЙ BLENDER (.glb)
+  // ЗАГРУЗКА 8 UV-РАЗВЁРНУТЫХ СКУЛЬПТУР BLENDER + ПРИВЯЗКА PBR-ТЕКСТУР
   // =========================================================================
   const MONUMENT_SPECS = [
     { file: 'models/01_ruzha_gate.glb',      pos: [1.5, 0.2, 0.0],     scale: 1.15, rotY: 0.0 },
-    { file: 'models/02_sophia_polotsk.glb',  pos: [3.1, -2.5, -34.0],  scale: 1.05, rotY: -0.35 },
+    { file: 'models/02_sophia_polotsk.glb',  pos: [3.0, -2.4, -34.0],  scale: 1.08, rotY: -0.32 },
     { file: 'models/03_brest_star.glb',      pos: [1.2, -3.2, -70.0],  scale: 1.08, rotY: 0.0 },
     { file: 'models/04_partisan_forest.glb', pos: [0.0, -3.8, -108.0], scale: 1.14, rotY: 0.0 },
     { file: 'models/05_khatyn_bell.glb',     pos: [3.8, -3.6, -146.0], scale: 1.08, rotY: -0.22 },
-    { file: 'models/06_kurgan_slavy.glb',    pos: [3.5, -4.4, -182.0], scale: 1.06, rotY: -0.2 },
-    { file: 'models/07_orbital_soyuz.glb',   pos: [2.9, 12.2, -222.0], scale: 1.02, rot: [0.42, -0.62, 0.34] },
-    { file: 'models/08_minsk_stork.glb',     pos: [3.3, -1.6, -262.0], scale: 1.06, rotY: -0.32 }
+    { file: 'models/06_kurgan_slavy.glb',    pos: [3.5, -4.4, -182.0], scale: 1.06, rotY: -0.22 },
+    { file: 'models/07_orbital_soyuz.glb',   pos: [2.9, 12.2, -222.0], scale: 1.04, rot: [0.42, -0.62, 0.34] },
+    { file: 'models/08_minsk_stork.glb',     pos: [3.3, -1.6, -262.0], scale: 1.08, rotY: -0.30 }
   ];
 
   const monumentRoots = new Array(MONUMENT_SPECS.length).fill(null);
@@ -897,6 +1136,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   let storkNode = null;
   let soyuzNode = null;
   let openBookNode = null;
+  let bronzeCrossNode = null;
 
   const gltfLoader = new GLTFLoader();
   let loadedCount = 0;
@@ -910,8 +1150,6 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
         obj.scale.setScalar(spec.scale);
         if (spec.rotY) obj.rotation.y = spec.rotY;
         if (spec.rot) obj.rotation.set(...spec.rot);
-        scene.add(obj);
-        monumentRoots[idx] = obj;
 
         obj.traverse((child) => {
           if (child.name === 'KhatynBell') khatynBellNode = child;
@@ -919,21 +1157,18 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
           if (child.name === 'WingRight') wingRightNode = child;
           if (child.name === 'WhiteStork') storkNode = child;
           if (child.name === 'SkarynaOpenBook') openBookNode = child;
-          if (child.isMesh && child.material && (
-            child.name.includes('Crimson') ||
-            child.name.includes('PartisanRibbon') ||
-            child.name.includes('BookRibbon') ||
-            child.name.includes('KhatynHearth') ||
-            child.name.includes('KurganBeacon')
-          )) {
-            child.material.color.setHex(0x9e1022);
-            if (child.material.emissive) {
-              child.material.emissive.setHex(0x8a0c1b);
-              child.material.emissiveIntensity = 0.36;
+          if (child.name === 'PolotskBronzeCross') bronzeCrossNode = child;
+
+          if (child.isMesh && child.material && child.material.name) {
+            const matKey = child.material.name.split('.')[0];
+            if (PBR_LIBRARY[matKey]) {
+              child.material = PBR_LIBRARY[matKey];
             }
-            child.material.roughness = 0.42;
           }
         });
+
+        scene.add(obj);
+        monumentRoots[idx] = obj;
         if (idx === 6) soyuzNode = obj;
 
         loadedCount++;
@@ -952,7 +1187,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   });
 
   // =========================================================================
-  // ИНТЕРАКТИВНЫЙ ОРБИТ-ДРАГ И ПАРАЛЛАКС
+  // ОРБИТ-ДРАГ И ПАРАЛЛАКС
   // =========================================================================
   let dragging = false;
   let dragStartX = 0, dragStartY = 0;
@@ -975,7 +1210,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     dragStartX = e.clientX;
     dragStartY = e.clientY;
     targetYaw = Math.max(-0.55, Math.min(0.55, targetYaw - dx * 1.4));
-    targetPitch = Math.max(-0.26, Math.min(0.26, targetPitch - dy * 0.9));
+    targetPitch = Math.max(-0.24, Math.min(0.24, targetPitch - dy * 0.9));
   }, { passive: true });
   ['pointerup', 'pointercancel'].forEach((ev) => {
     window.addEventListener(ev, () => {
@@ -985,7 +1220,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
   });
 
   // =========================================================================
-  // ГЛАВНЫЙ ЦИКЛ РЕНДЕРА И ПАУЗА НА «ЗЕМЛЕ»
+  // ГЛАВНЫЙ ЦИКЛ РЕНДЕРА
   // =========================================================================
   const camVec = new THREE.Vector3();
   const lookVec = new THREE.Vector3();
@@ -1026,7 +1261,7 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
         topbarEl.classList.remove('on-dark', 'on-light-sky');
         topbarEl.classList.add('is-solid');
       }
-      return; // Полностью останавливаем WebGL рендер, когда пользователь в разделах «На земле»
+      return;
     }
 
     if (wasOnGround) {
@@ -1038,7 +1273,6 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
       topbarEl.classList.remove('is-solid');
     }
 
-    // Если пользователь начал скроллить — плавно возвращаем орбит-офсет к центру
     if (Math.abs(scrollY - lastScrollY) > 2) {
       targetYaw *= 0.86;
       targetPitch *= 0.86;
@@ -1055,22 +1289,17 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     const s = applyStopDwell(rawS);
     const prog = Math.max(0, Math.min(1, rawS / 7.0));
 
-    // Камера и взгляд
     sampleFlight(s, camVec, lookVec);
-
-    // Смещаем направление взгляда при орбит-перетаскивании и параллаксе курсора
     const offset = lookVec.clone().sub(camVec);
-    const yawAxis = new THREE.Vector3(0, 1, 0);
-    offset.applyAxisAngle(yawAxis, orbitYaw - ptrX * 0.055);
-    offset.y += (orbitPitch - ptrY * 0.045) * offset.length() * 0.5;
+    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), orbitYaw - ptrX * 0.05);
+    offset.y += (orbitPitch - ptrY * 0.04) * offset.length() * 0.45;
     camera.position.copy(camVec);
     camera.lookAt(camVec.clone().add(offset));
-    // Лёгкий естественный крен на поворотах
-    camera.rotation.z += Math.sin(s * 1.4) * 0.025;
+    camera.rotation.z += Math.sin(s * 1.4) * 0.02;
 
     skyDome.position.copy(camera.position);
 
-    // Интерполяция неба, тумана и света
+    // Атмосфера, туман, HDR IBL и свет
     const ai = Math.min(ATMOSPHERES.length - 2, Math.floor(rawS));
     const af = Math.max(0, Math.min(1, rawS - ai));
     const A = ATMOSPHERES[ai], B = ATMOSPHERES[ai + 1];
@@ -1087,141 +1316,129 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     keyLight.color.copy(keyC1).lerp(keyC2, af);
     keyLight.intensity = A.ki + (B.ki - A.ki) * af;
     hemiLight.intensity = A.hemi + (B.hemi - A.hemi) * af;
+    scene.environmentIntensity = A.env + (B.env - A.env) * af;
 
-    // Световые акценты конкретных сцен
-    const brestProximity = Math.max(0, 1 - Math.abs(rawS - 2.0) / 1.1);
-    flameLight.intensity = brestProximity * (3.2 + Math.sin(tSec * 13.0) * 0.7 + Math.cos(tSec * 7.5) * 0.4);
+    // Изоляция эпох и панорам (строгое разделение, чтобы будущие объекты не «влезали» в кадр)
+    monumentRoots.forEach((m, idx) => {
+      if (m) m.visible = Math.abs(rawS - idx) < 0.88;
+    });
+    groundDiscs.forEach((gd) => {
+      gd.m.visible = Math.abs(rawS - gd.stop) < 1.2;
+    });
+    panoramas.forEach((pn) => {
+      const dist = Math.abs(rawS - pn.stop);
+      pn.mesh.visible = dist < 1.25;
+      if (pn.mesh.visible) {
+        pn.mat.uniforms.uOpacity.value = Math.max(0, 1 - Math.pow(dist / 1.12, 1.8));
+      }
+    });
+
+    // Брестский огонь и искры
+    const brestProx = Math.max(0, 1 - Math.abs(rawS - 2.0) / 1.15);
+    flameMesh.visible = brestProx > 0.01;
+    brestEmbers.visible = brestProx > 0.01;
+    flameLight.intensity = brestProx * (4.2 + Math.sin(tSec * 14.0) * 0.9 + Math.cos(tSec * 8.2) * 0.5);
     flameMat.uniforms.uTime.value = tSec;
-
-    const orbitProximity = Math.max(0, 1 - Math.abs(rawS - 6.0) / 1.2);
-    starMat.opacity = orbitProximity * 0.92;
-
-    // Меняем цвет пыли на пепел/золото/звёздную пыль в зависимости от сцены
-    if (rawS > 3.5 && rawS < 4.7) {
-      dustMat.color.setHex(0xd9484f); // искры памяти над Хатынью
-    } else if (rawS > 6.3) {
-      dustMat.color.setHex(0xfff9ea); // дневной свет Минска
-      dustMat.opacity = 0.42;
-    } else {
-      dustMat.color.setHex(0xe8e0cf);
-      dustMat.opacity = 0.58;
+    if (brestEmbers.visible) {
+      const ep = emberGeo.attributes.position.array;
+      for (let i = 0; i < emberCount; i++) {
+        const life = (tSec * 0.36 + emberPhase[i]) % 1.0;
+        const swirl = life * 5.2 + i * 1.7;
+        ep[i * 3] = 1.2 + Math.cos(swirl) * (0.14 + life * 0.55);
+        ep[i * 3 + 1] = -2.45 + life * 3.8;
+        ep[i * 3 + 2] = -66.22 + Math.sin(swirl) * (0.14 + life * 0.45);
+      }
+      emberGeo.attributes.position.needsUpdate = true;
     }
+
+    // Орбитальная Земля и звёзды
+    const showOrbit = rawS > 5.25 && rawS < 6.85;
+    earthGroup.visible = showOrbit;
+    if (showOrbit) {
+      const fOrb = Math.min(1, (rawS - 5.25) / 0.55, (6.85 - rawS) / 0.55);
+      earthGroup.position.y = -33.5 - (1 - fOrb) * 18.0;
+      earthMesh.rotation.y = tSec * 0.014;
+      cloudsMesh.rotation.y = tSec * 0.020;
+    }
+    starMat.uniforms.uOpacity.value = Math.max(0, 1 - Math.abs(rawS - 6.0) / 1.1) * 0.95;
 
     // Нить
     threadMat.uniforms.uTime.value = tSec;
     threadMat.uniforms.uProg.value = prog;
-    threadKnots.forEach((k, idx) => {
-      k.rotation.y = tSec * 0.9 + idx;
-      k.rotation.x = Math.sin(tSec * 1.2 + idx) * 0.3;
-    });
 
-    // Анимации 3D-скульптур
-    if (openBookNode) {
-      openBookNode.position.y = Math.sin(tSec * 1.4) * 0.08;
-    }
+    // Скульптурные анимации
+    if (openBookNode) openBookNode.position.y = 2.55 + Math.sin(tSec * 1.2) * 0.05;
+    if (bronzeCrossNode) bronzeCrossNode.rotation.y = Math.sin(tSec * 0.55) * 0.14;
     if (khatynBellNode) {
       if (bellStrikeImpulse > 0.002) bellStrikeImpulse *= Math.pow(0.45, dt);
       else bellStrikeImpulse = 0;
-      const swing = Math.sin(tSec * 1.25) * 0.035 + Math.sin(tSec * 3.8) * 0.24 * bellStrikeImpulse;
-      khatynBellNode.rotation.z = swing;
+      khatynBellNode.rotation.z = Math.sin(tSec * 1.25) * 0.032 + Math.sin(tSec * 3.8) * 0.24 * bellStrikeImpulse;
     }
     if (bellRippleProgress >= 0) {
-      bellRippleProgress += dt * 0.45;
+      bellRippleProgress += dt * 0.42;
       if (bellRippleProgress >= 1) {
         bellRippleProgress = -1;
-        bellWaveMat.opacity = 0;
+        bellWaveMesh.material.opacity = 0;
       } else {
         const sc = 1 + bellRippleProgress * 9.5;
         bellWaveMesh.scale.set(sc, sc, 1);
-        bellWaveMat.opacity = (1 - bellRippleProgress) * 0.72;
+        bellWaveMesh.material.opacity = (1 - bellRippleProgress) * 0.72;
       }
     }
 
-    // Изоляция эпох: не даём далёким будущим сценам и орбитальной Земле просвечивать сквозь предыдущие
-    monumentRoots.forEach((m, idx) => {
-      if (m) m.visible = Math.abs(rawS - idx) < 1.38;
-    });
-    groundDiscs.forEach((gd) => {
-      gd.m.visible = Math.abs(rawS - gd.stop) < 1.25;
-    });
-    haloSprites.forEach((hs) => {
-      hs.sp.visible = Math.abs(rawS - hs.stop) < 1.25;
-    });
-
-    const showOrbitEarth = rawS > 5.2 && rawS < 6.85;
-    earthGroup.visible = showOrbitEarth;
-    if (showOrbitEarth) {
-      const orbitFade = Math.min(1, (rawS - 5.2) / 0.55, (6.85 - rawS) / 0.55);
-      earthGroup.position.y = -33.5 - (1 - orbitFade) * 18.0;
-    }
-
-    const showKhatynExtras = rawS > 2.8 && rawS < 5.2;
-    khatynSparks.visible = showKhatynExtras;
-    stelaeMesh.visible = showKhatynExtras;
-    bellWaveMesh.visible = showKhatynExtras;
-    flameMesh.visible = rawS > 0.8 && rawS < 3.4;
-
-    // 149 искр Хатыни (только когда камера рядом с Хатынью)
-    if (showKhatynExtras) {
+    // 149 свечей памяти Хатыни
+    const showKhatyn = rawS > 2.9 && rawS < 5.1;
+    khatynSparks.visible = showKhatyn;
+    stelaeMesh.visible = showKhatyn;
+    bellWaveMesh.visible = showKhatyn;
+    if (showKhatyn) {
+      const arr = kGeo.attributes.position.array;
       for (let i = 0; i < 149; i++) {
         const sp = sparkData[i];
         const a = sp.ang + tSec * sp.speed;
-        dummy.position.set(
-          3.8 + Math.cos(a) * sp.rad,
-          sp.yBase + Math.sin(tSec * 0.8 + sp.phase) * 0.28,
-          -146.0 + Math.sin(a) * sp.rad
-        );
-        dummy.rotation.set(tSec + sp.phase, tSec * 0.7, 0);
-        dummy.scale.setScalar(1.0);
-        dummy.updateMatrix();
-        khatynSparks.setMatrixAt(i, dummy.matrix);
+        arr[i * 3] = 3.8 + Math.cos(a) * sp.rad;
+        arr[i * 3 + 1] = sp.yBase + Math.sin(tSec * 0.8 + sp.phase) * 0.26;
+        arr[i * 3 + 2] = -146.0 + Math.sin(a) * sp.rad;
       }
-      khatynSparks.instanceMatrix.needsUpdate = true;
+      kGeo.attributes.position.needsUpdate = true;
     }
 
     if (soyuzNode && Math.abs(rawS - 6.0) < 1.5) {
       soyuzNode.rotation.y = -0.62 + Math.sin(tSec * 0.35) * 0.08;
       soyuzNode.position.y = 12.2 + Math.sin(tSec * 0.6) * 0.14;
     }
-    earthMesh.rotation.y = tSec * 0.015;
 
-    // Белый аист парит над Минском
+    // Грациозное парение крыльев над Минском
     if (wingLeftNode && wingRightNode) {
-      const flap = Math.sin(tSec * 2.15) * 0.16;
+      const flap = Math.sin(tSec * 1.8) * 0.14;
       wingLeftNode.rotation.z = flap;
       wingRightNode.rotation.z = -flap;
     }
     if (storkNode) {
-      storkNode.position.y = 5.55 + Math.sin(tSec * 1.1) * 0.18;
+      storkNode.position.y = 5.95 + Math.sin(tSec * 1.0) * 0.16;
     }
 
-    // Мягкое покачивание фотопластин
-    plaqueMeshes.forEach((p, i) => {
-      p.grp.visible = Math.abs(rawS - p.stop) < 1.2;
-      if (p.grp.visible) p.grp.position.y = p.baseY + Math.sin(tSec * 0.8 + i) * 0.08;
-    });
-
-    // Переходная пелена при приземлении на «Землю»
+    // Пелена приземления на «Землю»
     const landOpacity = Math.max(0, Math.min(1, (rawS - 7.12) / 0.55));
     if (veilEl) veilEl.style.opacity = landOpacity.toFixed(3);
 
-    // Обновление HUD и строго согласованные светлая/тёмная темы
+    // HUD и согласованные темы
     const nearest = Math.max(0, Math.min(N_STOPS - 1, Math.round(rawS)));
     renderPlate(nearest);
-    const isDaySky = rawS >= 6.55;
     const isSolidHeader = landOpacity >= 0.55 || scrollY >= totalFlightPx - vh * 0.45;
-    spaceEl.classList.toggle('is-daylight', isDaySky);
+    spaceEl.classList.remove('is-daylight');
     horizonDots.forEach((btn, k) => {
       btn.classList.toggle('is-active', k === nearest);
       btn.setAttribute('aria-current', k === nearest ? 'step' : 'false');
     });
     if (horizonFill) horizonFill.style.transform = `scaleX(${prog.toFixed(4)})`;
     if (hintEl) hintEl.classList.toggle('is-hidden', scrollY > 45);
-    topbarEl.classList.toggle('on-light-sky', isDaySky && !isSolidHeader);
     topbarEl.classList.toggle('on-dark', !isSolidHeader);
     topbarEl.classList.toggle('is-solid', isSolidHeader);
 
-    renderer.render(scene, camera);
+    if (gradePass) gradePass.uniforms.uTime.value = tSec;
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
   }
 
   window.addEventListener('resize', () => {
@@ -1229,9 +1446,10 @@ import { toggleAudio, setAudioStop, ringKhatynBell } from './sound.js';
     camera.aspect = vw / vh;
     camera.updateProjectionMatrix();
     renderer.setSize(vw, vh);
+    if (composer) composer.setSize(vw, vh);
+    if (bloomPass) bloomPass.resolution.set(vw, vh);
     if (hasGsap) ScrollTrigger.refresh();
   });
 
-  // Горизонтальное обновление через scroll сразу после инициализации
   requestAnimationFrame(animate);
 })();
