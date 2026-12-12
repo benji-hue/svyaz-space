@@ -38,9 +38,7 @@
     'Кто научил тебя вышивать, печь хлеб или чинить одежду?',
     'Какой день ты считаешь самым счастливым в своей жизни?',
     'Что бы ты хотела, чтобы я обязательно запомнил(а) и передал(а) своим детям?',
-    'Как выглядела наша деревня или улица, когда ты была молодой?',
-    'Какое место в Беларуси для тебя самое родное и почему?',
-    'Какие белорусские слова или пословицы чаще всего говорили у вас в доме?'
+    'Как выглядела наша деревня или улица, когда ты была молодой?'
   ];
   const deck = document.getElementById('deck');
   let qi = 0;
@@ -221,16 +219,13 @@
   /* ---------- Стена памяти ---------- */
   const KEY = 'svyaz-pokoleniy-wall';
   const BASE = [
-    { name: 'Евфросиния Полоцкая', note: 'просветительница, XII век' },
-    { name: 'Алоиза Пашкевич (Цётка)', note: 'поэтесса, автор букваря' },
     { name: 'Вера Хоружая', note: 'подпольщица, Витебск' },
     { name: 'Татьяна Мариненко', note: 'разведчица отряда «Неуловимые»' },
     { name: 'Зинаида Портнова', note: '«Юные мстители», Оболь' },
     { name: 'Ефросинья Зенькова', note: 'руководитель «Юных мстителей»' },
     { name: 'Елена Мазаник', note: 'Минское подполье' },
     { name: 'Мария Осипова', note: 'Минское подполье' },
-    { name: 'Надежда Троян', note: 'партизанская разведчица' },
-    { name: 'Марина Василевская', note: 'первый космонавт суверенной Беларуси' }
+    { name: 'Надежда Троян', note: 'партизанская разведчица' }
   ];
   const wall = document.getElementById('wall');
   const msg = document.getElementById('wallNoteMsg');
@@ -277,73 +272,4 @@
     refresh();
   });
   render();
-
-  /* ---------- Вышитые знаки, монограммы героинь и финальный рушник ---------- */
-  const C = { red: '#a8142a', ink: '#22262b' };
-  document.querySelectorAll('canvas[data-motif]').forEach((c) => {
-    S.drawGrid(c, S.patternToGrid(c.dataset.motif), c.dataset.color || C.red);
-  });
-
-  function monogramGrid(text) {
-    const M = 20;
-    let rows = 10, tg;
-    do { tg = S.textToGrid(text, rows, '700 {px} Golos, sans-serif'); rows--; } while (tg[0].length > M - 5 && rows > 5);
-    const g = Array.from({ length: M }, () => Array(M).fill(false));
-    const oy = Math.floor((M - tg.length) / 2), ox = Math.floor((M - tg[0].length) / 2);
-    tg.forEach((row, y) => row.forEach((v, x) => { if (v) g[oy + y][ox + x] = C.ink; }));
-    for (let i = 0; i < M; i += 2) { g[0][i] = g[M - 1][i] = g[i][0] = g[i][M - 1] = C.red; }
-    return g;
-  }
-
-  const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-  fontsReady.then(() => {
-    document.querySelectorAll('canvas[data-letter]').forEach((c) => {
-      S.drawGrid(c, monogramGrid(c.dataset.letter), C.ink);
-    });
-    if (window.ScrollTrigger) window.ScrollTrigger.refresh();
-  });
-
-  const rush = document.getElementById('rushnik');
-  function drawRushnik(progress) {
-    if (!rush) return;
-    const w = rush.clientWidth || 800;
-    const s = Math.max(5, Math.min(9, w / 150)), R = 25, cols = Math.floor(w / s);
-    const ctx = S.fit(rush, w, R * s);
-    const cells = [];
-    const star = S.patternToGrid('ruzha'), ber = S.patternToGrid('bereginya'), vas = S.patternToGrid('vasilek');
-    for (let x = 0; x < cols; x++) {
-      if (x % 2 === 0) { cells.push({ x, y: 0, c: C.ink }); cells.push({ x, y: R - 1, c: C.ink }); }
-      const dx = Math.abs((x % 4) - 2);
-      if (dx <= 1) { cells.push({ x, y: 2 + dx, c: C.red }); cells.push({ x, y: R - 3 - dx, c: C.red }); }
-    }
-    const step = 19, count = Math.floor((cols - 2) / step), ox = Math.floor((cols - count * step) / 2) + 2;
-    const motifs = [star, ber, vas];
-    for (let k = 0; k < count; k++) {
-      const m = motifs[k % motifs.length];
-      const col = k % 3 === 1 ? C.ink : k % 3 === 2 ? '#2d588e' : C.red;
-      for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) if (m[y][x]) cells.push({ x: ox + k * step + x, y: 5 + y, c: col });
-    }
-    cells.sort((a, b) => a.x - b.x);
-    const n = Math.floor(cells.length * progress), off = (w - cols * s) / 2;
-    for (let i = 0; i < n; i++) S.cross(ctx, off + cells[i].x * s, cells[i].y * s, s, cells[i].c);
-  }
-
-  if (hasGsap && window.ScrollTrigger && !reduce) {
-    gsap.registerPlugin(ScrollTrigger);
-    ScrollTrigger.batch('.ground .reveal', {
-      start: 'top 88%', once: true,
-      onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.9, ease: 'power2.out', stagger: 0.08 })
-    });
-    const r = { p: 0 };
-    drawRushnik(0);
-    ScrollTrigger.create({
-      trigger: '#rushnik', start: 'top 90%', once: true,
-      onEnter: () => gsap.to(r, { p: 1, duration: 2.6, ease: 'power1.inOut', onUpdate: () => drawRushnik(r.p) })
-    });
-    window.addEventListener('resize', () => drawRushnik(r.p));
-  } else {
-    drawRushnik(1);
-    document.querySelectorAll('.reveal').forEach((el) => { el.style.opacity = 1; el.style.transform = 'none'; });
-    window.addEventListener('resize', () => drawRushnik(1));
-  }
 })();

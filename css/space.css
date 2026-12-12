@@ -1,868 +1,217 @@
 /* ==========================================================
-   Путь Красной нити: Three.js 3D-полёт сквозь Беларусь и время
-   Подключается после style.css.
+   Пространство памяти: полёт камеры сквозь эпохи.
+   Подключается после style.css и переопределяет то, что нужно.
    ========================================================== */
 
 :root {
-  --void: #121720;
-  --crimson: #b51a2e;
-  --crimson-glow: #d9384a;
-  --ember: #df5b2b;
-  --pine: #192620;
-  --linen: #ece8de;
-  --linen-2: #dcd6c7;
-  --ink: #22262b;
+  --void: #171b21;
+  --void-2: #222830;
+  --glow: #c92a3f;
+  --fog: rgba(232, 230, 221, 0.62);
+  --persp: 900px;
 }
 
-body.is-space {
-  background-color: var(--void);
-  background-image: none;
-}
+body.is-space { background-color: var(--void); background-image: none; }
 
-/* ---------- 3D-холст и переходы ---------- */
+/* ---------- сцена ---------- */
 .space {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
+  position: fixed; inset: 0; z-index: 1;
   overflow: hidden;
+  color: var(--linen);
   background: var(--void);
-  color: var(--linen);
+  transition: background-color .2s linear;
 }
-.space.is-gone {
-  visibility: hidden;
-  pointer-events: none;
+.space.is-gone { visibility: hidden; }
+.camera {
+  position: absolute; inset: 0;
+  perspective: var(--persp);
+  perspective-origin: 50% 50%;
 }
-.canvas-host {
-  position: absolute;
-  inset: 0;
+.world {
+  position: absolute; inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
 }
-.canvas-host canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-  touch-action: pan-y;
-}
-.canvas-host canvas.is-dragging {
-  cursor: grabbing;
-}
-
-.fade-veil {
-  position: absolute;
-  inset: 0;
-  background: var(--linen);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 5;
-}
-
-/* ---------- индикатор загрузки моделей ---------- */
-.flight-loader {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  z-index: 80;
-  background: rgba(236, 232, 222, 0.12);
-  pointer-events: none;
-  transition: opacity 0.5s;
-}
-.flight-loader.is-done {
+.scene { position: absolute; inset: 0; transform-style: preserve-3d; pointer-events: none; }
+.item {
+  position: absolute; left: 50%; top: 50%;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
   opacity: 0;
 }
-.loader-bar {
-  height: 100%;
-  width: 100%;
-  background: linear-gradient(90deg, var(--crimson), var(--ember));
-  transform-origin: left;
-  transform: scaleX(0.05);
-  transition: transform 0.25s ease-out;
-}
+.item.is-off { display: none; }
 
-/* ---------- шапка над 3D-пространством ---------- */
-.topbar.on-dark {
-  color: var(--linen);
+/* фотография-плоскость */
+.photo { margin: 0; }
+.photo img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+.photo::after {
+  /* мягкая виньетка, чтобы края фото растворялись в пространстве */
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(23, 27, 33, .65) 100%);
 }
-.topbar.on-dark .nav a::after {
-  background: repeating-linear-gradient(90deg, var(--crimson-glow) 0 6px, transparent 6px 9px);
+.photo figcaption {
+  position: absolute; left: 0; bottom: -28px;
+  font-family: var(--sans); font-size: 12px; color: var(--ash-muted); white-space: nowrap;
 }
-.topbar.on-dark.on-light-sky {
-  color: var(--ink);
-}
-.topbar.on-dark.on-light-sky .nav a::after {
-  background: repeating-linear-gradient(90deg, var(--crimson) 0 6px, transparent 6px 9px);
-}
-.topbar.is-solid {
-  color: var(--ink) !important;
-  background: rgba(236, 232, 222, 0.94);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 1px 0 var(--linen-3);
-}
-.topbar.is-solid .nav a::after {
-  background: repeating-linear-gradient(90deg, var(--crimson) 0 6px, transparent 6px 9px);
-}
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.audio-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border: 1px solid currentColor;
-  background: transparent;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: inherit;
-  cursor: pointer;
-  opacity: 0.85;
-  transition: opacity 0.2s, background-color 0.2s, color 0.2s, border-color 0.2s;
-}
-.audio-btn:hover,
-.audio-btn.is-active {
-  opacity: 1;
-  border-color: var(--crimson-glow);
-  background: rgba(181, 26, 46, 0.22);
-}
+.photo--frame { padding: 10px; background: #e8e6dd; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); }
+.photo--frame::after { display: none; }
+.photo--frame figcaption { color: var(--ash-muted); }
 
-/* ---------- левая карточка истории (тихая музейная эстетика) ---------- */
-.story-plate {
-  position: fixed;
-  left: var(--gutter);
-  bottom: 84px;
-  z-index: 20;
-  width: min(27.5rem, calc(100vw - var(--gutter) * 2));
-  padding: 18px 22px 20px;
-  background: linear-gradient(155deg, rgba(11, 15, 22, 0.72), rgba(11, 15, 22, 0.46));
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(236, 232, 222, 0.12);
-  border-left: 2.5px solid var(--crimson-glow);
-  color: var(--linen);
-  transition: opacity 0.22s ease, transform 0.28s ease, background 0.5s, color 0.5s;
+/* текстовая панель */
+.panel { width: min(36rem, 86vw); }
+.panel .kicker { color: var(--glow); }
+.panel h2, .panel h1 { color: var(--linen); }
+.panel h1 { font-size: var(--fs-xxl); font-weight: 800; letter-spacing: -0.03em; line-height: .98; }
+.panel h1 .light { display: block; font-weight: 300; font-style: italic; }
+.panel h2 { font-size: var(--fs-xl); }
+.panel p { color: var(--ash-text); margin-top: 18px; }
+.panel .lead { color: var(--linen); }
+.panel .stat { display: flex; gap: 32px; flex-wrap: wrap; margin-top: 24px; font-family: var(--sans); font-size: var(--fs-sm); color: var(--ash-muted); }
+.panel .stat b { display: block; font-family: var(--serif); font-size: var(--fs-lg); color: var(--linen); font-weight: 700; }
+.panel .go {
+  pointer-events: auto; margin-top: 24px; display: inline-flex; gap: 10px; align-items: center;
+  font-family: var(--sans); font-size: var(--fs-sm); color: var(--linen);
+  border: 2px solid var(--linen); padding: 10px 18px; text-decoration: none;
 }
-.story-plate.is-swapping {
-  opacity: 0;
-  transform: translateY(8px);
-}
-.story-plate.is-hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-.space.is-daylight .story-plate {
-  background: linear-gradient(155deg, rgba(236, 232, 222, 0.88), rgba(236, 232, 222, 0.72));
-  color: var(--ink);
-  border-left-color: var(--crimson);
-  box-shadow: 0 18px 42px -24px rgba(34, 38, 43, 0.35);
-}
+.panel .go:hover { background: var(--linen); color: var(--void); }
 
-.plate-kicker {
-  margin: 0 0 8px;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  color: #f08a94;
-}
-.space.is-daylight .plate-kicker {
-  color: var(--crimson);
-}
-.story-plate h2 {
-  font-family: var(--serif);
-  font-size: clamp(1.45rem, 1.15rem + 1.1vw, 2.05rem);
-  font-weight: 700;
-  line-height: 1.14;
-  color: inherit;
-  max-width: 18em;
-}
-.plate-lead {
-  margin: 10px 0 0;
-  font-family: var(--serif);
-  font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.04rem);
-  line-height: 1.52;
-  color: rgba(236, 232, 222, 0.9);
-}
-.space.is-daylight .plate-lead {
-  color: var(--ink);
-}
-.plate-stat {
-  margin: 10px 0 0;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: rgba(236, 232, 222, 0.72);
-}
-.space.is-daylight .plate-stat {
-  color: var(--ink-soft);
-}
-.plate-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 16px;
-}
-.plate-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 16px;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  border: 1px solid rgba(236, 232, 222, 0.55);
-  background: transparent;
-  color: inherit;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
-}
-.plate-btn[hidden] {
-  display: none !important;
-}
-.plate-btn:hover {
-  border-color: var(--linen);
-  background: rgba(236, 232, 222, 0.14);
-}
-.space.is-daylight .plate-btn {
-  border-color: var(--ink);
-}
-.space.is-daylight .plate-btn:hover {
-  background: var(--ink);
-  color: var(--linen);
-}
-.plate-btn--accent {
-  background: var(--crimson);
-  border-color: var(--crimson);
-  color: var(--linen);
-}
-.plate-btn--accent:hover {
-  background: #8f1424;
-  border-color: #8f1424;
-}
-
-/* ---------- правая телеметрия и колокол Хатыни ---------- */
-.geo-badge {
-  position: fixed;
-  right: var(--gutter);
-  top: 84px;
-  z-index: 20;
-  text-align: right;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: rgba(236, 232, 222, 0.78);
-  pointer-events: none;
-  transition: color 0.4s, opacity 0.4s;
-}
-.geo-badge span {
-  display: block;
-}
-.geo-alt {
-  margin-top: 2px;
-  opacity: 0.72;
-}
-.space.is-daylight .geo-badge {
-  color: var(--ink);
-}
-.space.is-gone .geo-badge {
-  opacity: 0;
-}
-
-.bell-hud {
-  position: fixed;
-  right: var(--gutter);
-  top: 136px;
-  z-index: 20;
-  padding: 8px 14px;
-  background: rgba(18, 20, 24, 0.72);
-  border: 1px solid rgba(236, 232, 222, 0.22);
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: var(--linen);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(6px);
-  transition: opacity 0.35s, transform 0.35s;
-}
-.bell-hud.is-visible {
-  opacity: 1;
-  transform: none;
-}
-.bell-hud b {
-  font-variant-numeric: tabular-nums;
-  color: #f38793;
-}
-
-/* ---------- нижняя линия горизонта полёта ---------- */
-.horizon-nav {
-  position: fixed;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: 18px;
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 14px;
-  background: rgba(16, 20, 27, 0.72);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(236, 232, 222, 0.14);
-  transition: opacity 0.4s, background 0.4s, border-color 0.4s;
-}
-.horizon-nav.is-hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-.space.is-daylight .horizon-nav {
-  background: rgba(236, 232, 222, 0.85);
-  border-color: rgba(34, 38, 43, 0.18);
-  color: var(--ink);
-}
-
-.autopilot-btn {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 12px;
-  border: 1px solid rgba(236, 232, 222, 0.4);
-  background: transparent;
-  color: inherit;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  cursor: pointer;
-  transition: background-color 0.2s, border-color 0.2s;
-}
-.autopilot-btn:hover,
-.autopilot-btn.is-playing {
-  border-color: var(--crimson-glow);
-  background: rgba(181, 26, 46, 0.25);
-}
-.space.is-daylight .autopilot-btn {
-  border-color: rgba(34, 38, 43, 0.45);
-}
-.autopilot-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--crimson-glow);
-}
-.autopilot-btn.is-playing .autopilot-dot {
-  animation: pulseDot 1.2s ease-in-out infinite;
-}
-@keyframes pulseDot {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.45); opacity: 0.55; }
-}
-
-.horizon-track {
-  position: relative;
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  align-items: center;
-}
-.horizon-rail {
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  top: 10px;
-  height: 2px;
-  background: rgba(236, 232, 222, 0.22);
-  pointer-events: none;
-}
-.space.is-daylight .horizon-rail {
-  background: rgba(34, 38, 43, 0.2);
-}
-.horizon-fill {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, var(--crimson), var(--ember));
-  transform-origin: left;
-  transform: scaleX(0);
-}
-
-.stop-btn {
-  position: relative;
-  z-index: 2;
-  background: none;
-  border: 0;
-  padding: 2px 4px 0;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  color: rgba(236, 232, 222, 0.65);
-  font-family: var(--sans);
-  font-size: 11px;
-  transition: color 0.2s;
-}
-.space.is-daylight .stop-btn {
-  color: rgba(34, 38, 43, 0.68);
-}
-.stop-btn:hover,
-.stop-btn.is-active {
-  color: var(--linen);
-}
-.space.is-daylight .stop-btn:hover,
-.space.is-daylight .stop-btn.is-active {
-  color: var(--ink);
-}
-.stop-node {
-  width: 14px;
-  height: 14px;
-  transform: rotate(45deg);
-  border: 2px solid currentColor;
-  background: #141923;
-  transition: background-color 0.25s, border-color 0.25s, transform 0.25s;
-}
-.space.is-daylight .stop-node {
-  background: var(--linen);
-}
-.stop-btn.is-active .stop-node {
-  background: var(--crimson-glow);
-  border-color: var(--linen);
-  transform: rotate(45deg) scale(1.22);
-}
-.space.is-daylight .stop-btn.is-active .stop-node {
-  border-color: var(--ink);
-}
-.stop-label {
+/* огромные даты в глубине */
+.year-ghost {
+  font-family: var(--serif); font-weight: 800; letter-spacing: -0.04em; line-height: 1;
+  font-size: clamp(9rem, 26vw, 26rem);
+  color: transparent; -webkit-text-stroke: 1.5px rgba(232, 230, 221, .32);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
+}
+.word-ghost {
+  font-family: var(--serif); font-weight: 300; font-style: italic;
+  font-size: clamp(2rem, 6vw, 5rem); color: rgba(232, 230, 221, .5); white-space: nowrap;
 }
 
-/* ---------- подсказка прокрутки и перетаскивания ---------- */
+/* вышитые объекты */
+.stitch-item canvas { width: 100%; height: auto; }
+.xcross {
+  width: 22px; height: 22px;
+  background-image:
+    linear-gradient(45deg, transparent 40%, var(--c, #e8e6dd) 40% 60%, transparent 60%),
+    linear-gradient(-45deg, transparent 40%, var(--c, #e8e6dd) 40% 60%, transparent 60%);
+}
+
+/* ---------- частицы и зерно ---------- */
+.dust { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.grain {
+  position: absolute; inset: -6%; pointer-events: none; opacity: .07;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain {
+  0% { transform: translate(0, 0); } 20% { transform: translate(-2%, 1.5%); } 40% { transform: translate(1.5%, -2%); }
+  60% { transform: translate(-1.5%, -1%); } 80% { transform: translate(2%, 2%); } 100% { transform: translate(0, 0); }
+}
+.fade-veil { position: absolute; inset: 0; background: var(--linen); opacity: 0; pointer-events: none; }
+
+/* ---------- приборная панель полёта ---------- */
+.hud {
+  position: fixed; left: var(--gutter); top: 50%; transform: translateY(-50%); z-index: 20;
+  font-family: var(--sans); font-size: var(--fs-xs); color: var(--ash-muted);
+  transition: opacity .4s;
+}
+.hud.is-hidden { opacity: 0; pointer-events: none; }
+.hud ol { list-style: none; margin: 0; padding: 0 0 0 18px; position: relative; }
+.hud ol::before {
+  content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 2px;
+  background: repeating-linear-gradient(rgba(232, 230, 221, .25) 0 6px, transparent 6px 10px);
+}
+.hud .hud-progress {
+  position: absolute; left: 4px; top: 6px; width: 2px; height: calc(100% - 12px);
+  background: var(--glow); transform-origin: top; transform: scaleY(0);
+}
+.hud li { position: relative; }
+.hud a { display: block; padding: 5px 0; text-decoration: none; color: inherit; transition: color .3s, transform .3s; }
+.hud a:hover { color: var(--linen); }
+.hud a.is-active { color: var(--linen); transform: translateX(4px); }
+.hud a.is-active::before {
+  content: ""; position: absolute; left: -18px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
+  background-image: linear-gradient(45deg, transparent 38%, var(--glow) 38% 62%, transparent 62%), linear-gradient(-45deg, transparent 38%, var(--glow) 38% 62%, transparent 62%);
+}
+
 .fly-hint {
-  position: fixed;
-  right: var(--gutter);
-  bottom: 92px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: rgba(236, 232, 222, 0.85);
-  pointer-events: none;
-  transition: opacity 0.4s;
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 20;
+  font-family: var(--sans); font-size: var(--fs-sm); color: var(--ash-text);
+  display: flex; align-items: center; gap: 12px; transition: opacity .5s;
 }
-.fly-hint.is-hidden {
-  opacity: 0;
-}
-.fly-hint i {
-  width: 18px;
-  height: 28px;
-  border: 1.5px solid currentColor;
-  border-radius: 10px;
-  position: relative;
-}
+.fly-hint.is-hidden { opacity: 0; }
+.fly-hint i { width: 22px; height: 34px; border: 2px solid var(--ash-text); border-radius: 12px; position: relative; }
 .fly-hint i::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 5px;
-  width: 3px;
-  height: 6px;
-  margin-left: -1.5px;
-  background: var(--crimson-glow);
-  border-radius: 2px;
-  animation: wheel 1.6s ease-in-out infinite;
+  content: ""; position: absolute; left: 50%; top: 6px; width: 4px; height: 7px; margin-left: -2px;
+  background: var(--glow); border-radius: 2px; animation: wheel 1.6s ease-in-out infinite;
 }
-@keyframes wheel {
-  0% { transform: translateY(0); opacity: 1; }
-  100% { transform: translateY(10px); opacity: 0; }
-}
+@keyframes wheel { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
 
-/* ---------- ящик «Подробнее о месте» ---------- */
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  background: rgba(12, 16, 22, 0.62);
-  backdrop-filter: blur(4px);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.3s;
-}
-.drawer-backdrop.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-.detail-drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 95;
-  width: min(560px, 96vw);
-  background: var(--linen);
-  color: var(--ink);
-  box-shadow: -20px 0 60px rgba(0, 0, 0, 0.35);
-  transform: translateX(104%);
-  visibility: hidden;
-  pointer-events: none;
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.38s;
-  display: flex;
-  flex-direction: column;
-  padding: 28px clamp(20px, 4vw, 40px);
-  overflow-y: auto;
-}
-.detail-drawer.is-open {
-  transform: translateX(0);
-  visibility: visible;
-  pointer-events: auto;
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
-}
-.drawer-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 16px;
-  border-bottom: 1px solid var(--linen-3);
-  padding-bottom: 16px;
-}
-.drawer-kicker {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: var(--crimson);
-  font-weight: 500;
-}
-.drawer-coords {
-  margin: 4px 0 0;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: var(--ink-soft);
-}
-.drawer-close {
-  border: 1px solid var(--ink);
-  background: transparent;
-  width: 34px;
-  height: 34px;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-.drawer-close:hover {
-  background: var(--ink);
-  color: var(--linen);
-}
-.detail-drawer h2 {
-  margin-top: 20px;
-  font-size: clamp(1.6rem, 1.3rem + 1vw, 2.2rem);
-}
-.drawer-body {
-  margin-top: 18px;
-}
-.drawer-body p {
-  font-size: var(--fs-base);
-  line-height: 1.65;
-  margin: 0 0 14px;
-}
-.drawer-facts {
-  margin: 18px 0 4px;
-  padding: 14px 16px 14px 28px;
-  background: rgba(34, 38, 43, 0.045);
-  border-top: 1px solid var(--linen-3);
-  border-bottom: 1px solid var(--linen-3);
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  line-height: 1.55;
-  color: var(--ink);
-}
-.drawer-facts li + li {
-  margin-top: 6px;
-}
-.drawer-quote {
-  margin: 20px 0;
-  padding: 14px 18px;
-  border-left: 3px solid var(--crimson);
-  background: var(--linen-2);
-}
-.drawer-quote blockquote {
-  margin: 0;
-  font-style: italic;
-  font-size: var(--fs-base);
-  line-height: 1.55;
-}
-.drawer-quote cite {
-  display: block;
-  margin-top: 8px;
-  font-style: normal;
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: var(--ink-soft);
-}
-.drawer-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin-top: 16px;
-}
-.drawer-photo {
-  border: 1px solid var(--linen-3);
-  background: #f5f2ea;
-  padding: 6px;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.2s;
-}
-.drawer-photo:hover {
-  border-color: var(--crimson);
-}
-.drawer-photo-frame {
-  overflow: hidden;
-  background: #14181e;
-  aspect-ratio: 16 / 10;
-}
-.drawer-photo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease;
-}
-.drawer-photo:hover img {
-  transform: scale(1.04);
-}
-.drawer-photo span {
-  display: block;
-  margin-top: 6px;
-  font-family: var(--sans);
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--ink-soft);
-}
-.drawer-foot {
-  margin-top: auto;
-  padding-top: 24px;
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-.drawer-foot button:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
-}
+/* прокрутка, которая «двигает камеру» */
+.flight { position: relative; z-index: 0; pointer-events: none; }
+.flight-stop { position: absolute; left: 0; width: 1px; height: 1px; }
 
-/* ---------- лайтбокс ---------- */
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgba(10, 14, 20, 0.92);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 28px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s;
-}
-.lightbox.is-open {
-  opacity: 1;
-  pointer-events: auto;
-}
-.lightbox img {
-  max-width: min(1080px, 92vw);
-  max-height: 78vh;
-  object-fit: contain;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-}
-.lightbox p {
-  margin: 14px 0 0;
-  font-family: var(--sans);
-  font-size: var(--fs-sm);
-  color: var(--linen);
-  text-align: center;
-}
-.lightbox-close {
-  position: fixed;
-  top: 20px;
-  right: 24px;
-  border: 1px solid rgba(236, 232, 222, 0.5);
-  background: transparent;
-  color: var(--linen);
-  width: 38px;
-  height: 38px;
-  font-size: 22px;
-  cursor: pointer;
-}
-
-/* ---------- высота прокрутки полёта и земля ---------- */
-.flight {
-  position: relative;
-  z-index: 0;
-  pointer-events: none;
-}
-
+/* приземление: обычные разделы поверх пространства */
 .ground {
-  position: relative;
-  z-index: 5;
+  position: relative; z-index: 5;
   background-color: var(--linen);
   background-image:
     linear-gradient(90deg, rgba(34, 38, 43, 0.035) 1px, transparent 1px),
     linear-gradient(rgba(34, 38, 43, 0.035) 1px, transparent 1px);
   background-size: var(--stitch) var(--stitch);
 }
-.ground .section {
-  padding-left: var(--gutter);
-}
+.ground .section { padding-left: var(--gutter); }
 
-/* ---------- новый раздел: Гордость и душа Беларуси ---------- */
-.belarus-pillars {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(28px, 4vw, 56px) clamp(24px, 4vw, 64px);
-  margin-top: clamp(40px, 6vh, 72px);
-  border-top: 2px solid var(--ink);
-  padding-top: clamp(28px, 4vh, 48px);
-}
-.pillar {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-  padding-bottom: 24px;
-  border-bottom: 1px dashed var(--linen-3);
-}
-.pillar-media {
-  overflow: hidden;
-  border: 1px solid var(--linen-3);
-  background: #14181e;
-  aspect-ratio: 4 / 3;
-}
-.pillar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.motif-btn[aria-pressed="true"] {
-  background: #f5f2ea;
-  color: var(--ink);
-  border-color: var(--crimson);
-  box-shadow: inset 0 0 0 1px var(--crimson);
-}
-.pillar-place {
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: var(--crimson);
-  font-weight: 500;
-  margin: 0 0 6px;
-}
-.pillar h3 {
-  font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.55rem);
-  margin-bottom: 8px;
-}
-.pillar p {
-  font-size: var(--fs-sm);
-  line-height: 1.6;
-  color: var(--ink-soft);
-  margin: 0;
-}
+/* шапка над тёмным пространством */
+.topbar.on-dark { color: var(--ash-text); }
+.topbar.on-dark .nav a::after { background: repeating-linear-gradient(90deg, var(--glow) 0 6px, transparent 6px 9px); }
 
-.credits {
-  font-family: var(--sans);
-  font-size: var(--fs-xs);
-  color: var(--ink-soft);
-}
-.credits ol {
-  margin: 0;
-  padding-left: 18px;
-}
-.credits a {
-  color: inherit;
-}
+.credits { font-family: var(--sans); font-size: var(--fs-xs); color: var(--ink-soft); }
+.credits ol { margin: 0; padding-left: 18px; }
+.credits a { color: inherit; }
 
-/* ---------- адаптив ---------- */
 @media (max-width: 960px) {
-  .topbar.on-dark .nav {
-    color: var(--ink);
-  }
-  .stop-label {
-    display: none;
-  }
-  .belarus-pillars {
-    grid-template-columns: 1fr;
-  }
+  .hud { display: none; }
+  .topbar.on-dark .nav { color: var(--ink); }
 }
 
-@media (max-width: 720px) {
-  .story-plate {
-    bottom: 66px;
-    padding: 14px 16px 16px;
-  }
-  .plate-lead {
-    font-size: 0.88rem;
-    line-height: 1.44;
-  }
-  .geo-badge,
-  .fly-hint {
-    display: none;
-  }
-  .bell-hud {
-    top: 66px;
-  }
-  .horizon-nav {
-    bottom: 10px;
-    padding: 8px 10px;
-    gap: 8px;
-  }
-  .autopilot-btn {
-    padding: 5px 8px;
-    font-size: 11px;
-  }
-  .pillar {
-    grid-template-columns: 1fr;
-  }
+/* ---------- без анимации: обычная лента ---------- */
+.flat .space { position: relative; inset: auto; overflow: visible; background: var(--void); }
+.flat .camera { position: relative; perspective: none; }
+.flat .world { position: relative; transform: none !important; }
+.flat .scene { position: relative; inset: auto; display: flex; flex-direction: column; gap: 32px; padding: 120px var(--gutter) 80px; }
+.flat .item { position: relative; left: auto; top: auto; transform: none !important; opacity: 1 !important; display: block !important; max-width: 100%; }
+.flat .item[data-flat="hide"] { display: none !important; }
+.flat .flight, .flat .hud, .flat .fly-hint, .flat .dust, .flat .grain { display: none; }
+
+/* ---------- дополнения ---------- */
+.item { width: var(--w, auto); }
+.panel { width: var(--w, min(36rem, 86vw)); text-shadow: 0 2px 22px rgba(23, 27, 33, .95), 0 0 2px rgba(23, 27, 33, .6); }
+.figures, .crosses { position: absolute; inset: 0; transform-style: preserve-3d; }
+.figure-item canvas { width: 100%; height: auto; }
+.hud { padding-left: 0; }
+.hud .hud-progress { left: 4px; }
+@media (max-width: 760px) {
+  .photo--frame { --w: 44vw !important; }
+  .word-ghost { font-size: 1.6rem; }
+  .panel h2 { font-size: 1.9rem; }
 }
 
-/* ---------- фоллбэк без WebGL / reduced-motion ---------- */
-.flat-ribbon {
-  display: none;
-}
-.flat .space,
-.flat .flight,
-.flat .story-plate,
-.flat .horizon-nav,
-.flat .geo-badge,
-.flat .bell-hud,
-.flat .fly-hint,
-.flat .flight-loader {
-  display: none !important;
-}
-.flat .flat-ribbon {
-  display: block;
-  background: var(--void);
-  color: var(--linen);
-  padding: 110px var(--gutter) 72px;
-}
-.flat-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 32px;
-  max-width: 1240px;
-  margin: 0 auto;
-}
-.flat-card {
-  border-top: 2px solid var(--crimson-glow);
-  padding-top: 16px;
-}
-.flat-card img {
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  margin-bottom: 14px;
-}
-.flat-card h2 {
-  font-size: var(--fs-lg);
-  color: var(--linen);
-  margin: 6px 0 10px;
-}
-.flat-card p {
-  font-size: var(--fs-sm);
-  color: rgba(236, 232, 222, 0.85);
+.photo:not(.photo--frame)::after { display: none; }
+.intro-stitch { width: 100%; height: auto; margin: 0 0 clamp(16px, 4vh, 40px); }
+.panel--intro { text-align: left; }
+
+/* ---------- облегчённые режимы (включаются сами, если сайт тормозит) ---------- */
+.perf-1 .grain { display: none; }
+.perf-2 .dust { display: none; }
+.perf-2 .panel { text-shadow: none; }
+.perf-2 .word-ghost, .perf-2 .year-ghost { display: none; }
+.perf-3 .photo--frame { box-shadow: none; }
+.perf-3 .xcross:nth-child(odd) { display: none !important; }
+
+.perf-meter {
+  position: fixed; right: 12px; bottom: 12px; z-index: 99; padding: 8px 12px;
+  font: 12px/1.4 ui-monospace, Consolas, monospace; color: #e8e6dd; background: rgba(0, 0, 0, .72);
+  pointer-events: none; white-space: pre;
 }
