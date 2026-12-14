@@ -7,7 +7,10 @@
 (function () {
   'use strict';
   const S = window.Stitch;
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const compact = () => innerHeight < 485 || innerWidth < 310;
+  let reading = motion.matches || new URLSearchParams(location.search).get('view') === 'read';
+  let reduce = reading || compact();
   const hasGsap = !!(window.gsap && window.ScrollTrigger);
   const C = { red: '#a8142a', glow: '#c92a3f', ink: '#22262b', linen: '#e8e6dd', green: '#36603a' };
 
@@ -30,25 +33,20 @@
   const CROSS_FAR = 1250;  // для мелких крестиков Хатыни — ближе
   const P = 900;           // перспектива, как в CSS
 
-  if (reduce) root.classList.add('flat');
+  root.classList.toggle('flat', reduce);
   if (hasGsap) gsap.registerPlugin(ScrollTrigger);
 
   /* ---------- плавная прокрутка ---------- */
   let lenis = null;
-  if (!reduce && window.Lenis) {
-    lenis = new Lenis({ duration: 1.4, easing: (t) => 1 - Math.pow(1 - t, 3), smoothWheel: true, touchMultiplier: 1.4 });
-    if (hasGsap) {
-      lenis.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add((time) => lenis.raf(time * 1000));
-      gsap.ticker.lagSmoothing(0);
-    } else {
-      const raf = (t) => { lenis.raf(t); requestAnimationFrame(raf); };
-      requestAnimationFrame(raf);
-    }
+  function smoothScroll() {
+    lenis?.destroy();
+    lenis = !reduce && window.Lenis ? new Lenis({
+      autoRaf: false, duration: 1.05, smoothWheel: true, touchMultiplier: 1.2
+    }) : null;
+    window.__lenis = lenis;
   }
-  window.__lenis = lenis;
+  smoothScroll();
   window.__seg = () => SEG;
-  const scrollToY = (y) => (lenis ? lenis.scrollTo(y, { duration: 2.2 }) : window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' }));
 
   /* ---------- меню ---------- */
   const menuBtn = document.getElementById('menuBtn');
@@ -139,12 +137,20 @@
   function layout() {
     vw = window.innerWidth || 1280; vh = window.innerHeight || 800;
     SEG = vh * (vw < 760 ? 1.1 : 1.3);
-    // N сцен + один дополнительный отрезок на «приземление»
-    flight.style.height = (N * SEG + vh) + 'px';
+    // Заключительный переход занимает отрезок после последней главы.
+    flight.style.height = (N * SEG) + 'px';
+    if (reduce) {
+      space.style.backgroundColor = '';
+      lastBg = '';
+      scenes.forEach(sc => sc.inert = false);
+      syncReading();
+      return;
+    }
     const narrow = vw < 760;
     items.forEach((it) => {
       let x = it.x0, y = it.y0, z = it.z0;
-      if (narrow && it.kind === 'panel') { x = 0; y = 6; z = it.z0 - 30; }
+      if (it.kind === 'panel' && !narrow && vw < 1220) x *= .8;
+      if (narrow && it.kind === 'panel') { x = 0; y = 0; z = it.z0 - 30; }
       if (narrow && it.kind === 'frame') { x = Math.sign(x) * 24; y = it.y0 < 0 ? -78 : 78; }
       if (narrow && it.kind === 'cross') { x = it.x0 * 1.7; y = it.y0 * 1.3; }
       if (narrow && it.kind === 'ghost') { x = it.x0 * 0.6; y = it.y0 * 1.4; }
@@ -159,13 +165,14 @@
       it.el.style.transform = `translate(-50%, -50%) translate3d(${it.x.toFixed(1)}px, ${it.y.toFixed(1)}px, ${(-it.z).toFixed(1)}px)`;
     });
     order = items.slice().sort((p, q) => p.z - q.z); pa = 0; pb = order.length;
+    lenis?.resize();
     dustResize();
     update(true);
   }
 
   /* ---------- камера ---------- */
   const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-  let cam = 0, camPrev = 0, sFloat = 0;
+  let cam = 0, sFloat = 0;
   // фон сцен: чуть меняем «воздух» эпох
   const AIR = ['#171b21', '#1b1d21', '#191b20', '#171a1f', '#1a1a1c', '#1e1a19', '#1a1c21', '#171c22', '#1b1c22', '#0f1420', '#161b22'];
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -179,10 +186,11 @@
   function update(force) {
     if (reduce) return;
     const y = window.scrollY;
+    if (!force && wasGone && y > N * SEG) return;
     const total = N * SEG;
-    if (y > total + vh * 1.2) {
+    if (y > total) {
       // мы уже «на земле»: пространство не считаем и не рисуем
-      if (!wasGone) { wasGone = true; cls(space, 'is-gone', true); cls(hud, 'is-hidden', true); cls(hint, 'is-hidden', true); cls(topbar, 'on-dark', false); cls(topbar, 'is-solid', true); }
+      if (!wasGone) { wasGone = true; cls(space, 'is-gone', true); cls(hud, 'is-hidden', true); cls(pilot, 'is-hidden', true); pilot.inert = hud.inert = true; cls(hint, 'is-hidden', true); cls(topbar, 'on-dark', false); cls(topbar, 'is-solid', true); }
       return;
     }
     if (wasGone) { wasGone = false; force = true; cls(space, 'is-gone', false); }
@@ -191,7 +199,7 @@
     const t = s - i;
     const camNew = i * D + D * smoother(Math.min(1, t));
     if (!force && Math.abs(camNew - cam) < 0.05 && Math.abs(s - sFloat) < 0.0005) return;
-    camPrev = cam; cam = camNew; sFloat = s;
+    cam = camNew; sFloat = s;
 
     world.style.transform = `translate3d(0, 0, ${cam.toFixed(1)}px)`;
 
@@ -234,13 +242,27 @@
 
     // приборы
     const active = Math.min(N - 1, Math.round(s));
-    if (active !== lastActive) { hudLinks.forEach((el, k) => el.classList.toggle('is-active', k === active)); lastActive = active; }
+    if (active !== lastActive || force) {
+      lastActive = active;
+      hudLinks.forEach((el, k) => {
+        el.classList.toggle('is-active', k === active);
+        if (k === active) el.setAttribute('aria-current', 'step');
+        else el.removeAttribute('aria-current');
+        scenes[k].inert = k !== active;
+      });
+      counter.textContent = String(active+1).padStart(2, '0') + ' / ' + N;
+      prev.disabled = active === 0;
+      next.setAttribute('aria-label', active === N-1 ? 'К историям героинь' : 'Следующая сцена');
+    }
     const prog = Math.min(1, s / (N - 1));
     if (Math.abs(prog - lastProg) > 0.001) { hudProgress.style.transform = `scaleY(${prog.toFixed(4)})`; lastProg = prog; }
-    cls(hud, 'is-hidden', !(y < total + vh * 0.4) || land > 0.5);
+    const landed = land > .5;
+    cls(hud, 'is-hidden', landed);
+    cls(pilot, 'is-hidden', landed);
+    hud.inert = pilot.inert = landed;
     cls(hint, 'is-hidden', y > 40);
-    cls(topbar, 'on-dark', y < total + vh * 0.55 && land < 0.6);
-    cls(topbar, 'is-solid', y > total + vh * 0.55);
+    cls(topbar, 'on-dark', land < 0.6);
+    cls(topbar, 'is-solid', land >= .6);
   }
 
   /* ---------- частицы: пепел и пыль, летящие навстречу ---------- */
@@ -284,7 +306,7 @@
       const r = Math.max(0.5, p.r * k * 2.2);
       if (ember > 0 && p.tw < 6.28 * 0.3 * ember) { embers.push(sx, sy, r * 1.3); continue; }
       if (streak) {
-        const k2 = P / (P + d + v * 3);
+        const k2 = P / (P + d + Math.max(-180, Math.min(300, v * 3)));
         streaks.push(sx, sy, ox + p.x * k2, oy + yy * k2);
       } else {
         buckets[Math.min(3, Math.floor(a / 0.15))].push(sx, sy, r);
@@ -311,7 +333,6 @@
 
   /* ---------- качество подстраивается под устройство ---------- */
   // Уровни 1–3 по очереди выключают самое дорогое (см. .perf-N в space.css).
-  const root_ = document.documentElement;
   const qs = location.search;
   const forced = qs.match(/[?&]level=(\d)/);
   const coarse = window.matchMedia('(pointer: coarse)').matches;
@@ -319,7 +340,7 @@
   let level = 0;
   function setLevel(l) {
     level = Math.max(0, Math.min(3, l));
-    for (let k = 1; k <= 3; k++) root_.classList.toggle('perf-' + k, k <= level);
+    for (let k = 1; k <= 3; k++) root.classList.toggle('perf-' + k, k <= level);
     if (level >= 2) dctx.clearRect(0, 0, vw, vh);
   }
   setLevel(forced ? +forced[1] : weak || coarse ? 1 : 0);
@@ -328,12 +349,14 @@
   const perf = window.__perf = { n: 0, js: 0 };
   let lastT = 0, acc = 0, accN = 0, idle = 0, dustSteps = 0, frameCam = 0, mT = 0, mN = 0, mJs = 0;
 
+  let frameId;
   function frame(time) {
+    lenis?.raf(time);
     const t0 = performance.now();
     const dt = lastT ? time - lastT : 16; lastT = time;
     if (!reduce) {
       // мягкий параллакс за курсором: пишем в DOM, только пока курсор двигается
-      if (!coarse) {
+      if (!coarse && !wasGone) {
         const dx = tmx - mx, dy = tmy - my;
         if (Math.abs(dx) > 0.0004 || Math.abs(dy) > 0.0004) {
           mx += dx * 0.05; my += dy * 0.05;
@@ -363,13 +386,15 @@
         mT = time; mN = 0; mJs = 0;
       }
     }
-    requestAnimationFrame(frame);
+    if (!reduce) frameId = requestAnimationFrame(frame);
   }
 
   /* ---------- вышитое «ПАМЯТАЕМ» в первой сцене ---------- */
   const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
   const heroCanvas = document.getElementById('spaceStitch');
+  let heroFrame;
   function stitchHero(animate) {
+    cancelAnimationFrame(heroFrame);
     if (!heroCanvas) return;
     const w = heroCanvas.clientWidth || Math.min(880, vw * 0.88);
     const R = 25, h = w / 4.4;
@@ -397,7 +422,7 @@
         const b = Math.min(n, Math.floor(((t - p1) / p2) * n));
         for (; i2 < b; i2++) { const c = list[n - 1 - i2]; S.halfStitch(ctx, c.px, c.py, s, c.c, 1, 1); }
       }
-      if (i2 < n) requestAnimationFrame(step);
+      if (i2 < n) heroFrame = requestAnimationFrame(step);
     })(t0);
   }
 
@@ -437,26 +462,259 @@
     for (let i = 0; i < n; i++) S.cross(ctx, off + cells[i].x * s, cells[i].y * s, s, cells[i].c);
   }
 
-  /* ---------- колокол Хатыни ---------- */
-  const bellCount = document.getElementById('bellCount');
-  let sec = 30;
-  setInterval(() => { sec = sec <= 1 ? 30 : sec - 1; if (bellCount) bellCount.textContent = sec; }, 1000);
+  /* ---------- Навигация ---------- */
+  const pilot = document.getElementById('pilot');
+  const prev = document.getElementById('prevScene');
+  const next = document.getElementById('nextScene');
+  const play = document.getElementById('play');
+  const counter = document.getElementById('counter');
+  const mode = document.getElementById('viewMode');
+  const full = document.getElementById('fullScreen');
+  let playing = false, autoTimer, destination = null, snapTimer;
+  let scrollOrigin = 0, touchActive = false;
+  const reachedGround = () => scrollY >= N * SEG - vh * .28;
 
-  /* ---------- переходы по ссылкам ---------- */
-  document.querySelectorAll('a[href^="#"]').forEach((a) => {
-    a.addEventListener('click', (e) => {
-      closeMenu();
-      if (a.dataset.go !== undefined) {
-        e.preventDefault();
-        if (reduce) { document.querySelector(a.getAttribute('href')).scrollIntoView(); return; }
-        scrollToY(parseInt(a.dataset.go, 10) * SEG + 2);
-        return;
-      }
-      const el = document.querySelector(a.getAttribute('href'));
-      if (!el) return;
-      e.preventDefault();
-      if (lenis) lenis.scrollTo(el, { offset: -10, duration: 2.2 }); else el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+  function syncReading() {
+    const dark = space.getBoundingClientRect().bottom > topbar.offsetHeight;
+    cls(topbar, 'on-dark', dark);
+    cls(topbar, 'is-solid', true);
+  }
+  function stop() {
+    playing = false;
+    clearTimeout(autoTimer);
+    play.setAttribute('aria-pressed', 'false');
+    play.querySelector('span').textContent = 'Автополёт';
+  }
+  // Номер цели нужен при нескольких быстрых нажатиях до завершения пролёта.
+  function go(i, instant = false, finished) {
+    clearTimeout(snapTimer);
+    const k = Math.max(0, Math.min(N, i));
+    const section = scenes[k] || document.getElementById('geroini');
+    if (reduce) {
+      section.scrollIntoView();
+      return;
+    }
+    scrollOrigin = k;
+    destination = k;
+    const complete = () => {
+      destination = null;
+      update(true);
+      finished?.();
+    };
+    const y = Math.round(k * SEG);
+    if (!lenis || instant || Math.abs(scrollY-y) < 2) {
+      if (lenis) lenis.scrollTo(y, {immediate:true, force:true});
+      else window.scrollTo(0,y);
+      complete();
+    } else {
+      lenis.scrollTo(y, {duration:1.55, easing:t => t*t*(3-2*t), onComplete:complete});
+    }
+  }
+
+  function showScene(i) {
+    if (!playing) return;
+    go(i, false, () => {
+      if (!playing || i >= N) return stop();
+      // Длинным сценам даём больше времени. Все задержки начинаются после посадки.
+      const words = scenes[i].querySelector('.panel').innerText.trim().split(/\s+/).length;
+      autoTimer = setTimeout(() => showScene(i+1), Math.max(5800, words*265));
     });
+  }
+  play.addEventListener('click', () => {
+    if (playing) return stop();
+    playing = true;
+    play.setAttribute('aria-pressed', 'true');
+    play.querySelector('span').textContent = 'Пауза';
+    showScene(Math.min(N-1, Math.round(scrollY/SEG)));
+  });
+  function advance(by) {
+    stop();
+    go((destination ?? Math.round(scrollY / SEG)) + by);
+  }
+  prev.onclick = () => advance(-1);
+  next.onclick = () => advance(1);
+  function interrupt() {
+    stop();
+    destination = null;
+    clearTimeout(snapTimer);
+  }
+  addEventListener('wheel', interrupt, {passive:true});
+  addEventListener('touchstart', event => {
+    touchActive = true;
+    if (!pilot.contains(event.target)) interrupt();
+  }, {passive:true});
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  function settle() {
+    clearTimeout(snapTimer);
+    if (touchActive || reduce || destination !== null || playing || reachedGround()) return;
+    const pos = scrollY / SEG;
+    if (Math.abs(pos - Math.round(pos)) < .07) scrollOrigin = Math.round(pos);
+    // Оставляем свободу мелкой прокрутки. За пределами читаемой части
+    // сцены завершаем движение в сторону жеста, в том числе на трекпаде.
+    snapTimer = setTimeout(() => {
+      if (touchActive || reduce || playing || destination !== null || reachedGround()) return;
+      const at = scrollY / SEG;
+      const fraction = at % 1;
+      if (fraction < .13 || fraction > .87) return;
+      const target = at > scrollOrigin ? Math.ceil(at) : Math.floor(at);
+      go(target);
+    }, 350);
+  }
+  addEventListener('scroll', () => reduce ? syncReading() : settle(), {passive:true});
+  for (const type of ['touchend', 'touchcancel']) {
+    addEventListener(type, () => { touchActive = false; settle(); }, {passive:true});
+  }
+
+  document.addEventListener('keydown', e => {
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape') {
+      stop();
+      if (nav.classList.contains('is-open')) { closeMenu(); menuBtn.focus(); }
+      return;
+    }
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+        e.target.closest('input, textarea, select, [contenteditable], #studio')) return;
+    if (['Tab','Home','End',' '].includes(e.key)) {
+      if (e.target !== play || e.key !== ' ') interrupt();
+      return;
+    }
+    if (reduce || reachedGround() || nav.classList.contains('is-open')) return;
+    const by = {ArrowRight:1, ArrowDown:1, PageDown:1, ArrowLeft:-1, ArrowUp:-1, PageUp:-1}[e.key];
+    if (by) { e.preventDefault(); if (!e.repeat) advance(by); }
+  });
+  document.addEventListener('click', e => {
+    if (!nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu();
+  });
+  menuBtn.addEventListener('click', stop);
+
+  function navigate(hash, instant, focus = false) {
+    const target = document.getElementById(hash.slice(1) || 's-start');
+    if (!target) return;
+    interrupt();
+    const k = scenes.indexOf(target);
+    if (k !== -1) go(k, instant);
+    else {
+      const y = Math.max(0, scrollY + target.getBoundingClientRect().top - 66);
+      if (lenis) lenis.scrollTo(y, {immediate:true, force:true});
+      else window.scrollTo(0,y);
+      if (!reduce) update(true);
+    }
+    if (focus) {
+      const heading = target.querySelector('h1,h2') || target;
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    }
+  }
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      closeMenu();
+      if (location.hash !== a.hash) history.pushState(null, '', a.hash);
+      navigate(a.hash, !reduce && (reachedGround() ||
+        Math.abs(Number(a.dataset.go) - scrollY/SEG) > 2), !a.dataset.go || reduce);
+    });
+  });
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  addEventListener('hashchange', () => navigate(location.hash,true));
+
+  /* ---------- Фотографии. Ссылки и авторы берутся из списка в подвале. ---------- */
+  const album = document.getElementById('album');
+  const albumPhoto = album.querySelector('img');
+  const photoCredit = document.getElementById('photoCredit');
+  let photos = [], photoIndex = 0;
+  function showPhoto(index) {
+    photoIndex = (index + photos.length) % photos.length;
+    const source = photos[photoIndex];
+    const credit = document.getElementById(source.dataset.credit);
+    albumPhoto.onerror = () => {
+      albumPhoto.onerror = null;
+      albumPhoto.src = source.currentSrc || source.src;
+    };
+    albumPhoto.src = source.dataset.full || source.currentSrc || source.src;
+    albumPhoto.alt = source.alt;
+    document.getElementById('photoCaption').textContent = source.alt;
+    photoCredit.href = credit.querySelector('a').href;
+    photoCredit.textContent = 'Wikimedia Commons' + credit.lastChild.textContent;
+    document.getElementById('photoIndex').textContent = (photoIndex + 1) + ' / ' + photos.length;
+    album.querySelector('.album-actions').hidden = photos.length < 2;
+  }
+  function browse(scene, index) {
+    interrupt();
+    photos = Array.from(scene.querySelectorAll('img[data-credit]'));
+    document.getElementById('albumTitle').textContent = scene.querySelector('h1,h2').innerText.replace(/\s+/g,' ');
+    showPhoto(index);
+    album.showModal();
+  }
+  document.getElementById('openPhotos').onclick = () => {
+    const k = Math.min(N-1, Math.round(scrollY/SEG));
+    go(k,true);
+    browse(scenes[k],0);
+  };
+  document.getElementById('albumPrev').onclick = () => showPhoto(photoIndex-1);
+  document.getElementById('albumNext').onclick = () => showPhoto(photoIndex+1);
+  album.querySelector('.album-head button').onclick = () => album.close();
+  album.addEventListener('click', e => { if (e.target === album) album.close(); });
+  album.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      showPhoto(photoIndex + (e.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  scenes.forEach(scene => scene.querySelectorAll('img[data-credit]').forEach((img,k) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'read-photo';
+    button.textContent = img.alt;
+    button.addEventListener('click', () => browse(scene, k));
+    img.after(button);
+  }));
+
+  function modeLabel() {
+    mode.hidden = compact();
+    mode.querySelector('span').textContent = reduce ? 'Лететь' : 'Читать';
+    mode.title = reduce ? 'Включить полёт' : 'Читать без полёта';
+    nav.querySelector('[data-go]').textContent = reduce ? 'Начало' : 'Полёт';
+  }
+  function switchMode(flat) {
+    modeLabel();
+    if (flat === reduce) return;
+    interrupt();
+    const ground = document.querySelector('.ground');
+    const before = ground.getBoundingClientRect().top;
+    const inGround = before < vh*.4;
+    const i = reduce ? scenes.reduce((k,sc,j) =>
+      sc.getBoundingClientRect().top < innerHeight*.5 ? j : k,0) : Math.min(N-1, Math.round(scrollY/SEG));
+    cancelAnimationFrame(frameId);
+    reduce = flat;
+    root.classList.toggle('flat', reduce);
+    cls(space, 'is-gone', false);
+    wasGone = false;
+    smoothScroll();
+    modeLabel();
+    layout();
+    stitchHero(false);
+    if (hasGsap) ScrollTrigger.refresh();
+    if (inGround) {
+      const y = scrollY + ground.getBoundingClientRect().top - before;
+      if (lenis) lenis.scrollTo(y, {immediate:true});
+      else scrollTo(0,y);
+    } else go(i,true);
+    if (!reduce) frameId = requestAnimationFrame(frame);
+  }
+  mode.onclick = () => { reading = !reduce; switchMode(reading); };
+  motion.addEventListener?.('change', () => { reading = motion.matches; switchMode(reading || compact()); });
+  modeLabel();
+  full.hidden = !document.fullscreenEnabled;
+  full.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await root.requestFullscreen();
+    } catch { full.hidden = true; }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    full.title = document.fullscreenElement ? 'Выйти из полноэкранного режима' : 'На весь экран';
+    full.setAttribute('aria-label',full.title);
   });
 
   /* ---------- фото декодируем заранее, по одному, пока пользователь читает ---------- */
@@ -474,15 +732,32 @@
   collect();
   layout();
   let lastW = vw, lastH = vh;
+  if (location.hash) addEventListener('load', () => requestAnimationFrame(() => navigate(location.hash,true)));
+  addEventListener('scroll', () => {
+    if (!reduce && scrollY > N*SEG && playing) stop();
+  }, {passive:true});
   window.addEventListener('resize', () => {
     // на телефоне адресная строка меняет высоту — не перестраиваем из-за мелочей
-    if (Math.abs(window.innerWidth - lastW) < 2 && Math.abs(window.innerHeight - lastH) < 120) return;
+    if (Math.abs(window.innerWidth - lastW) < 2 &&
+        Math.abs(window.innerHeight - lastH) < (coarse ? 120 : 2) &&
+        (reading || compact()) === reduce) return;
     lastW = window.innerWidth; lastH = window.innerHeight;
+    if ((reading || compact()) !== reduce) { switchMode(!reduce); return; }
+    const at = scrollY / SEG;
+    const groundOffset = scrollY - N*SEG;
     layout();
+    if (!reduce) {
+      const resume = playing;
+      if (resume) clearTimeout(autoTimer);
+      const y = groundOffset >= 0 ? N*SEG + groundOffset : at * SEG;
+      if (lenis) lenis.scrollTo(y, {immediate:true}); else window.scrollTo(0,y);
+      destination = null;
+      if (resume) showScene(Math.min(N-1, Math.round(at)));
+    }
     stitchHero(false);
     if (hasGsap) ScrollTrigger.refresh();
   });
-  requestAnimationFrame(frame);
+  if (!reduce) frameId = requestAnimationFrame(frame);
 
   fontsReady.then(() => {
     stitchHero(!reduce);
